@@ -196,14 +196,11 @@ jQuery(document).ready(function($) {
         e.preventDefault();
         const th = $(this).parent();
         const sortType = th.data('sort'); // 'ip' or 'date'
-        let isAsc = th.hasClass('asc');
-        
-        // Reset all sort classes
-        $('#caio_ips_table th.sortable').removeClass('asc desc');
-        
-        // Toggle new sort
-        isAsc = !isAsc;
-        th.addClass(isAsc ? 'asc' : 'desc');
+        const isAsc = !th.hasClass('asc');
+
+        // Reset all inactive columns to default desc arrow
+        $('#caio_ips_table th.sortable').removeClass('asc sorted').addClass('desc');
+        th.removeClass('desc').addClass('sorted').addClass(isAsc ? 'asc' : 'desc');
 
         const rows = $('#the-list tr:not(.no-items)').get();
         rows.sort(function(a, b) {
@@ -224,9 +221,101 @@ jQuery(document).ready(function($) {
     // Block History
     // =============================================
 
-    // Select All history rows
+    // Save Max History Records
+    function saveMaxHistoryRecords() {
+        const rawVal = $('#caio_max_history_records').val().trim();
+        if (rawVal === '' || !/^\d+$/.test(rawVal)) {
+            showMessage(texts.invalid_max_history || 'Please enter a valid number (0 or greater).', true);
+            return;
+        }
+
+        const $btn = $('#caio_save_max_history_btn');
+        $btn.prop('disabled', true);
+
+        $.post(ajax_url, {
+            action: 'chout_aio_block_ips_action',
+            type: 'save_max_history',
+            nonce: nonce,
+            max_records: rawVal
+        }, function(res) {
+            $btn.prop('disabled', false);
+            if (res.success) {
+                $('#caio_max_history_records').val(res.data.max_records);
+                showMessage(res.data.message);
+                refreshHistory();
+            } else {
+                showMessage(res.data.message || texts.error, true);
+            }
+        }).fail(function() {
+            $btn.prop('disabled', false);
+            showMessage(texts.error, true);
+        });
+    }
+
+    $('#caio_save_max_history_btn').on('click', function() {
+        saveMaxHistoryRecords();
+    });
+
+    $('#caio_max_history_records').on('keydown', function(e) {
+        if (e.key === 'Enter') {
+            e.preventDefault();
+            saveMaxHistoryRecords();
+        }
+    });
+
+    // Custom stepper buttons (supports click, Shift+click = ±100, and press-and-hold)
+    let stepperHoldTimeout  = null;
+    let stepperHoldInterval = null;
+
+    function clearStepperHold() {
+        clearTimeout(stepperHoldTimeout);
+        clearInterval(stepperHoldInterval);
+        stepperHoldTimeout  = null;
+        stepperHoldInterval = null;
+    }
+
+    function stepMaxHistoryInput(direction, shiftKey) {
+        const $input = $('#caio_max_history_records');
+        const current = parseInt($input.val(), 10);
+        const base    = isNaN(current) ? 0 : current;
+        const delta   = (shiftKey ? 100 : 1) * direction;
+        $input.val(Math.max(0, base + delta));
+    }
+
+    $('.caio-number-stepper').on('mousedown', '.caio-step-btn', function(e) {
+        if (e.button !== 0) return;
+        e.preventDefault();
+        const direction = $(this).hasClass('caio-step-up') ? 1 : -1;
+        const useShift  = e.shiftKey;
+
+        stepMaxHistoryInput(direction, useShift);
+        clearStepperHold();
+
+        stepperHoldTimeout = setTimeout(function() {
+            stepperHoldInterval = setInterval(function() {
+                stepMaxHistoryInput(direction, useShift);
+            }, 65);
+        }, 350);
+    });
+
+    $(document).on('mouseup blur', clearStepperHold);
+    $('.caio-number-stepper').on('mouseleave', '.caio-step-btn', clearStepperHold);
+
+    let historySortField = 'date';
+    let historySortAsc   = false; // Default newest first
+
+    function getHistoryDataRows() {
+        return $('#history-list tr:not(.no-items):not(.caio-no-filter-results)');
+    }
+
+    // Select All visible history rows
     $('#cb-history-select-all').on('change', function() {
-        $('#history-list input[type="checkbox"]').prop('checked', $(this).is(':checked'));
+        const isChecked = $(this).is(':checked');
+        if (isChecked) {
+            getHistoryDataRows().filter(':visible').find('input[type="checkbox"]').prop('checked', true);
+        } else {
+            getHistoryDataRows().find('input[type="checkbox"]').prop('checked', false);
+        }
         toggleHistoryBulkDeleteBtn();
     });
 
@@ -235,13 +324,275 @@ jQuery(document).ready(function($) {
     });
 
     function toggleHistoryBulkDeleteBtn() {
-        if ($('#history-list input[type="checkbox"]:checked').length > 0) {
+        const $visibleRows = getHistoryDataRows().filter(':visible');
+        const checkedCount = getHistoryDataRows().find('input[type="checkbox"]:checked').length;
+
+        if (checkedCount > 0) {
             $('#caio_history_bulk_delete_btn').show();
+            const visibleChecked = $visibleRows.find('input[type="checkbox"]:checked').length;
+            $('#cb-history-select-all').prop('checked', $visibleRows.length > 0 && visibleChecked === $visibleRows.length);
         } else {
             $('#caio_history_bulk_delete_btn').hide();
             $('#cb-history-select-all').prop('checked', false);
         }
     }
+
+    // Sort Block History table
+    function applyHistorySort() {
+        const rows = getHistoryDataRows().get();
+        if (rows.length <= 1) {
+            return;
+        }
+
+        const collatorOpts = { numeric: true, sensitivity: 'base' };
+
+        rows.sort(function(a, b) {
+            let cmp = 0;
+
+            if (historySortField === 'ip') {
+                const ipA = a.getAttribute('data-ip') || '';
+                const ipB = b.getAttribute('data-ip') || '';
+                cmp = ipA.localeCompare(ipB, undefined, collatorOpts);
+            } else if (historySortField === 'accessed') {
+                const urlA = a.getAttribute('data-url') || '';
+                const urlB = b.getAttribute('data-url') || '';
+                cmp = urlA.localeCompare(urlB, undefined, collatorOpts);
+                if (cmp === 0) {
+                    const uaA = a.getAttribute('data-ua') || '';
+                    const uaB = b.getAttribute('data-ua') || '';
+                    cmp = uaA.localeCompare(uaB, undefined, collatorOpts);
+                }
+            } else {
+                const dateA = a.getAttribute('data-date') || '';
+                const dateB = b.getAttribute('data-date') || '';
+                cmp = dateA.localeCompare(dateB);
+            }
+
+            if (cmp === 0) {
+                const idxA = parseInt(a.getAttribute('data-index') || '0', 10);
+                const idxB = parseInt(b.getAttribute('data-index') || '0', 10);
+                // Smaller index means newer record in server array
+                cmp = idxB - idxA;
+            }
+
+            return historySortAsc ? cmp : -cmp;
+        });
+
+        const $tbody = $('#history-list');
+        const $noFilterRow = $tbody.find('tr.caio-no-filter-results');
+        $.each(rows, function(_, row) {
+            $tbody.append(row);
+        });
+        if ($noFilterRow.length) {
+            $tbody.append($noFilterRow);
+        }
+    }
+
+    $('#caio_history_table th.sortable a').on('click', function(e) {
+        e.preventDefault();
+        const th = $(this).parent();
+        const sortType = th.data('sort'); // 'ip', 'date', or 'accessed'
+
+        historySortAsc   = !th.hasClass('asc');
+        historySortField = sortType;
+
+        $('#caio_history_table th.sortable').removeClass('asc sorted').addClass('desc');
+        th.removeClass('desc').addClass('sorted').addClass(historySortAsc ? 'asc' : 'desc');
+
+        applyHistorySort();
+    });
+
+    // Advanced Filter toggle & Reset
+    $('#caio_toggle_advanced_filter_btn').on('click', function() {
+        const $panel = $('#caio_history_advanced_filter');
+        const isExpanded = $(this).attr('aria-expanded') === 'true';
+        $(this).attr('aria-expanded', isExpanded ? 'false' : 'true');
+        $panel.stop(true, true).slideToggle(180);
+    });
+
+    $('#caio_reset_history_filters_btn').on('click', function() {
+        $('#caio_filter_history_ip, #caio_filter_history_url, #caio_filter_history_ua, #caio_search_history').val('');
+        applyHistoryFilters();
+    });
+
+    function getActiveAdvancedFilterCount() {
+        let count = 0;
+        if ($('#caio_filter_history_ip').val().trim() !== '') count++;
+        if ($('#caio_filter_history_url').val().trim() !== '') count++;
+        if ($('#caio_filter_history_ua').val().trim() !== '') count++;
+        return count;
+    }
+
+    function applyHistoryFilters() {
+        const quickVal = $('#caio_search_history').val().trim().toLowerCase();
+        const ipVal    = $('#caio_filter_history_ip').val().trim().toLowerCase();
+        const urlVal   = $('#caio_filter_history_url').val().trim().toLowerCase();
+        const uaVal    = $('#caio_filter_history_ua').val().trim().toLowerCase();
+
+        const advCount = getActiveAdvancedFilterCount();
+        const $badge   = $('#caio_active_filter_badge');
+        if (advCount > 0) {
+            $badge.text(advCount).show();
+            $('#caio_toggle_advanced_filter_btn').addClass('is-active');
+        } else {
+            $badge.hide();
+            $('#caio_toggle_advanced_filter_btn').removeClass('is-active');
+        }
+
+        const $rows = getHistoryDataRows();
+        const totalCount = $rows.length;
+        let visibleCount = 0;
+
+        $rows.each(function() {
+            const ip   = (this.getAttribute('data-ip') || '').toLowerCase();
+            const date = (this.getAttribute('data-date') || '').toLowerCase();
+            const url  = (this.getAttribute('data-url') || '').toLowerCase();
+            const ua   = (this.getAttribute('data-ua') || '').toLowerCase();
+
+            const matchQuick = !quickVal || ip.indexOf(quickVal) > -1 || date.indexOf(quickVal) > -1 || url.indexOf(quickVal) > -1 || ua.indexOf(quickVal) > -1;
+            const matchIp    = !ipVal || ip.indexOf(ipVal) > -1;
+            const matchUrl   = !urlVal || url.indexOf(urlVal) > -1;
+            const matchUa    = !uaVal || ua.indexOf(uaVal) > -1;
+
+            if (matchQuick && matchIp && matchUrl && matchUa) {
+                $(this).show();
+                visibleCount++;
+            } else {
+                $(this).hide().find('input[type="checkbox"]').prop('checked', false);
+            }
+        });
+
+        const $tbody = $('#history-list');
+        $tbody.find('tr.caio-no-filter-results').remove();
+
+        if (totalCount > 0 && visibleCount === 0) {
+            const noMatchText = escapeHtml(texts.no_matching_records || 'No matching records found.');
+            $tbody.append(`<tr class="no-items caio-no-filter-results"><td class="colspanchange" colspan="5">${noMatchText}</td></tr>`);
+        }
+
+        if (totalCount > 0) {
+            $('#caio_history_footer').show();
+            $('.caio-history-badge').text(totalCount);
+            const isFiltering = Boolean(quickVal || ipVal || urlVal || uaVal);
+            if (isFiltering) {
+                $('.caio-history-filtered-count').text(visibleCount);
+                $('#caio_history_showing_wrap').show();
+            } else {
+                $('#caio_history_showing_wrap').hide();
+            }
+        } else {
+            $('#caio_history_footer').hide();
+        }
+
+        toggleHistoryBulkDeleteBtn();
+    }
+
+    $('#caio_search_history, #caio_filter_history_ip, #caio_filter_history_url, #caio_filter_history_ua').on('input', function() {
+        applyHistoryFilters();
+    });
+
+    // Export Dropdown & CSV/TXT Export
+    $('#caio_export_history_btn').on('click', function(e) {
+        e.stopPropagation();
+        const $menu = $('#caio_export_history_menu');
+        const isOpen = $menu.is(':visible');
+        $menu.toggle(!isOpen);
+        $(this).attr('aria-expanded', isOpen ? 'false' : 'true');
+    });
+
+    $(document).on('click', function(e) {
+        if (!$(e.target).closest('.caio-export-dropdown').length) {
+            $('#caio_export_history_menu').hide();
+            $('#caio_export_history_btn').attr('aria-expanded', 'false');
+        }
+    });
+
+    $(document).on('keydown', function(e) {
+        if (e.key === 'Escape') {
+            $('#caio_export_history_menu').hide();
+            $('#caio_export_history_btn').attr('aria-expanded', 'false');
+        }
+    });
+
+    function buildExportTimestamp() {
+        const now = new Date();
+        const pad = (n) => String(n).padStart(2, '0');
+        return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    }
+
+    function triggerBlobDownload(content, mimeType, filename) {
+        const blob = new Blob([content], { type: mimeType });
+        const url  = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = url;
+        link.download = filename;
+        document.body.appendChild(link);
+        link.click();
+        document.body.removeChild(link);
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
+    }
+
+    function csvEscapeCell(val) {
+        const str = val === null || val === undefined ? '' : String(val);
+        return '"' + str.replace(/"/g, '""') + '"';
+    }
+
+    $('.caio-export-option').on('click', function(e) {
+        e.preventDefault();
+        const format = $(this).data('format');
+        $('#caio_export_history_menu').hide();
+        $('#caio_export_history_btn').attr('aria-expanded', 'false');
+
+        const visibleRows = getHistoryDataRows().filter(':visible').get();
+        if (visibleRows.length === 0) {
+            showMessage(texts.no_export_data || 'No records available to export.', true);
+            return;
+        }
+
+        const timestamp = buildExportTimestamp();
+
+        if (format === 'csv') {
+            const headers = [
+                texts.csv_col_ip || 'Blocked IP',
+                texts.csv_col_date || 'Date & Time',
+                texts.csv_col_url || 'URL',
+                texts.csv_col_ua || 'User Agent'
+            ].map(csvEscapeCell).join(',');
+
+            const lines = [headers];
+            visibleRows.forEach(function(tr) {
+                lines.push([
+                    tr.getAttribute('data-ip') || '',
+                    tr.getAttribute('data-date') || '',
+                    tr.getAttribute('data-url') || '',
+                    tr.getAttribute('data-ua') || ''
+                ].map(csvEscapeCell).join(','));
+            });
+
+            // Prepend UTF-8 BOM so spreadsheet editors render Unicode properly
+            const csvContent = '\uFEFF' + lines.join('\r\n');
+            triggerBlobDownload(csvContent, 'text/csv;charset=utf-8;', `block-history-${timestamp}.csv`);
+            showMessage((texts.exported_csv || 'Exported %d record(s) to CSV.').replace('%d', visibleRows.length));
+        } else if (format === 'txt') {
+            const seen = new Set();
+            const ips  = [];
+            visibleRows.forEach(function(tr) {
+                const ip = (tr.getAttribute('data-ip') || '').trim();
+                if (ip && !seen.has(ip)) {
+                    seen.add(ip);
+                    ips.push(ip);
+                }
+            });
+
+            if (ips.length === 0) {
+                showMessage(texts.no_export_data || 'No records available to export.', true);
+                return;
+            }
+
+            triggerBlobDownload(ips.join('\n'), 'text/plain;charset=utf-8;', `blocked-ips-${timestamp}.txt`);
+            showMessage((texts.exported_txt || 'Exported %d IP(s) to TXT.').replace('%d', ips.length));
+        }
+    });
 
     // Delete single history entry
     $('#history-list').on('click', '.caio-history-delete-btn', function() {
@@ -259,10 +610,12 @@ jQuery(document).ready(function($) {
             if (res.success) {
                 row.fadeOut(function() {
                     $(this).remove();
-                    if ($('#history-list tr:visible').length === 0) {
-                        $('#history-list').html('<tr class="no-items"><td class="colspanchange" colspan="6">No block history yet.</td></tr>');
-                        $('#caio_clear_history_btn, #caio_history_bulk_delete_btn').hide();
-                        $('.caio-history-badge').remove();
+                    if (getHistoryDataRows().length === 0) {
+                        const noHistoryText = escapeHtml(texts.no_history || 'No block history yet.');
+                        $('#history-list').html(`<tr class="no-items"><td class="colspanchange" colspan="5">${noHistoryText}</td></tr>`);
+                        $('#caio_clear_history_btn, #caio_history_bulk_delete_btn, #caio_history_footer').hide();
+                    } else {
+                        applyHistoryFilters();
                     }
                 });
                 showMessage(res.data.message);
@@ -277,8 +630,8 @@ jQuery(document).ready(function($) {
         if (!confirm(texts.confirm_delete_history || 'Are you sure you want to delete the selected entries?')) return;
 
         const indexes = [];
-        $('#history-list input[type="checkbox"]:checked').each(function() {
-            indexes.push(parseInt($(this).val()));
+        getHistoryDataRows().find('input[type="checkbox"]:checked').each(function() {
+            indexes.push(parseInt($(this).val(), 10));
         });
 
         if (indexes.length === 0) return;
@@ -301,16 +654,17 @@ jQuery(document).ready(function($) {
     });
 
     // Clear all history
-    $('#caio_clear_history_btn').on('click', function() {
+    $(document).on('click', '#caio_clear_history_btn', function() {
         if (!confirm(texts.confirm_clear_history || 'Are you sure you want to clear all block history?')) return;
 
-        $(this).prop('disabled', true);
+        const $btn = $(this);
+        $btn.prop('disabled', true);
         $.post(ajax_url, {
             action: 'chout_aio_block_ips_action',
             type: 'clear_block_history',
             nonce: nonce
         }, function(res) {
-            $('#caio_clear_history_btn').prop('disabled', false);
+            $btn.prop('disabled', false);
             if (res.success) {
                 showMessage(res.data.message);
                 setTimeout(() => location.reload(), 500);
@@ -320,24 +674,8 @@ jQuery(document).ready(function($) {
         });
     });
 
-    // Client-side Search in history table
-    $('#caio_search_history').on('input', function() {
-        const val = $(this).val().toLowerCase();
-        $('#history-list tr:not(.no-items)').each(function() {
-            const ipText   = $(this).find('.history-ip-col').text().toLowerCase();
-            const urlText  = $(this).find('.caio-url-text').text().toLowerCase();
-            const uaText   = $(this).find('.caio-ua-text').text().toLowerCase();
-            const dateText = $(this).find('.history-date-col').text().toLowerCase();
-            if (ipText.indexOf(val) > -1 || urlText.indexOf(val) > -1 || uaText.indexOf(val) > -1 || dateText.indexOf(val) > -1) {
-                $(this).show();
-            } else {
-                $(this).hide();
-            }
-        });
-    });
-
     // =============================================
-    // Auto-refresh Block History (every 5 seconds)
+    // Auto-refresh Block History
     // =============================================
 
     // Fast HTML escaping function instead of using jQuery
@@ -353,13 +691,15 @@ jQuery(document).ready(function($) {
 
     // Build a single table row HTML from a history entry object
     function buildHistoryRow(index, entry) {
-        const ip      = escapeHtml(entry.ip);
-        const date    = escapeHtml(entry.date);
-        const url     = escapeHtml(entry.url);
-        const urlAttr = escapeHtml(entry.url); // already escaped
-        const ua      = escapeHtml(entry.user_agent);
-        const delLabel = texts.delete_label || 'Delete';
-        return `<tr class="hide" data-index="${index}">
+        const ip       = escapeHtml(entry.ip || '');
+        const date     = escapeHtml(entry.date || '');
+        const url      = escapeHtml(entry.url || '');
+        const ua       = escapeHtml(entry.user_agent || '');
+        const delLabel = escapeHtml(texts.delete_label || 'Delete');
+        const uaTitle  = escapeHtml(texts.show_user_agent || 'Show User Agent');
+        const urlLabel = escapeHtml(texts.url_label || 'URL:');
+        const uaLabel  = escapeHtml(texts.user_agent_label || 'User Agent:');
+        return `<tr class="hide" data-index="${index}" data-ip="${ip}" data-date="${date}" data-url="${url}" data-ua="${ua}">
             <th scope="row" class="check-column">
                 <input type="checkbox" name="history_index[]" value="${index}">
             </th>
@@ -367,15 +707,15 @@ jQuery(document).ready(function($) {
             <td class="history-date-col">${date}</td>
             <td class="history-url-col">
                 <span class="hide-text" hidden>
-                    <button type="button" class="caio-ua-toggle" title="Show User Agent" aria-expanded="false">
+                    <button type="button" class="caio-ua-toggle" title="${uaTitle}" aria-expanded="false">
                         <span class="dashicons dashicons-visibility"></span>
                     </button>
-                    <span class="caio-url-text hide" hidden title="${urlAttr}">
-                        <span><strong>URL:</strong><br></span>
+                    <span class="caio-url-text hide" hidden title="${url}">
+                        <span><strong>${urlLabel}</strong><br></span>
                         ${url}
                     </span>
                     <span class="caio-ua-text hide" hidden>
-                        <strong>User Agent:</strong><br>
+                        <strong>${uaLabel}</strong><br>
                         ${ua}
                     </span>
                 </span>
@@ -414,10 +754,12 @@ jQuery(document).ready(function($) {
     let lastHistoryHash = '';
 
     function isUserInteractingWithHistory() {
-        // Pause polling if user is searching or has rows checked
+        // Pause polling if user is searching, filtering, exporting, or has rows checked
         const hasSearch   = $('#caio_search_history').val().trim() !== '';
-        const hasChecked  = $('#history-list input[type="checkbox"]:checked').length > 0;
-        return hasSearch || hasChecked;
+        const hasFilter   = getActiveAdvancedFilterCount() > 0;
+        const hasExport   = $('#caio_export_history_menu').is(':visible');
+        const hasChecked  = getHistoryDataRows().find('input[type="checkbox"]:checked').length > 0;
+        return hasSearch || hasFilter || hasExport || hasChecked;
     }
 
     const POLL_INTERVAL = 10000; // 10 seconds
@@ -458,40 +800,18 @@ jQuery(document).ready(function($) {
                 if (newHash !== lastHistoryHash) {
                     lastHistoryHash = newHash;
 
-                    if (count > 0) {
-                        if ($('.caio-history-badge').length) {
-                            $('.caio-history-badge').text(count);
-                        } else {
-                            $('#caio-history-card h2').append(`<span class="caio-history-badge">${count}</span>`);
-                        }
-                    } else {
-                        $('.caio-history-badge').remove();
-                    }
-
                     if (!history || count === 0) {
-                        $('#history-list').html('<tr class="no-items"><td class="colspanchange" colspan="6">No block history yet.</td></tr>');
-                        $('#caio_clear_history_btn').hide();
-                        $('#caio_history_bulk_delete_btn').hide();
+                        const noHistoryText = escapeHtml(texts.no_history || 'No block history yet.');
+                        $('#history-list').html(`<tr class="no-items"><td class="colspanchange" colspan="5">${noHistoryText}</td></tr>`);
+                        $('#caio_clear_history_btn, #caio_history_bulk_delete_btn, #caio_history_footer').hide();
                         $('#cb-history-select-all').prop('checked', false);
                     } else {
-                        // Use array mapping for performance
                         const rows = history.map((entry, i) => buildHistoryRow(i, entry));
                         $('#history-list').html(rows.join(''));
-
-                        if ($('#caio_clear_history_btn').length === 0) {
-                            $('#caio_history_bulk_delete_btn').before(
-                                `<button type="button" id="caio_clear_history_btn" class="button button-secondary caio-clear-history-btn">Clear All</button>`
-                            );
-                        }
                         $('#caio_clear_history_btn').show();
 
-                        const searchVal = $('#caio_search_history').val().toLowerCase();
-                        if (searchVal) {
-                            $('#history-list tr:not(.no-items)').each(function() {
-                                const match = $(this).text().toLowerCase().indexOf(searchVal) > -1;
-                                $(this).toggle(match);
-                            });
-                        }
+                        applyHistorySort();
+                        applyHistoryFilters();
                     }
                 }
             }
@@ -510,11 +830,11 @@ jQuery(document).ready(function($) {
     });
 
     // Initialize hash from initial HTML to prevent first-load flash
-    const initCount = $('#history-list tr:not(.no-items)').length;
+    const initCount = getHistoryDataRows().length;
     if (initCount > 0) {
-        const $firstRow = $('#history-list tr:not(.no-items)').first();
-        const initIp = $firstRow.find('.history-ip-col').text();
-        const initDate = $firstRow.find('.history-date-col').text();
+        const $firstRow = getHistoryDataRows().first();
+        const initIp = $firstRow.attr('data-ip') || '';
+        const initDate = $firstRow.attr('data-date') || '';
         lastHistoryHash = initCount + '-' + initIp + '-' + initDate;
     } else {
         lastHistoryHash = '0-';

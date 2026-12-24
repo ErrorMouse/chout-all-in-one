@@ -143,6 +143,14 @@ body {
                 }
             }
         }
+        
+        input,
+        textarea,
+        select
+        select,
+        button {
+            transition: border-color 0.2s, box-shadow 0.2s;
+        }
 
         input,
         textarea,
@@ -150,6 +158,8 @@ body {
             border-color: var(--color-bg-1);
             border-radius: 4px;
             vertical-align: middle;
+            color-scheme: dark;
+            transition: border-color 0.2s, box-shadow 0.2s;
         }
 
         input:not(input[type=checkbox]),

@@ -76,13 +76,266 @@
             margin-left: auto;
         }
 
+        .caio-history-limit-bar {
+            display: inline-flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            margin: 5px 0 10px;
+
+            label {
+                color: var(--color-text-1);
+                font-weight: 600;
+            }
+
+            .caio-number-stepper {
+                display: inline-flex;
+                align-items: stretch;
+                width: 120px;
+                height: 33px;
+                background-color: var(--color-bg-1);
+                border: 1px solid var(--color-bg-1);
+                border-radius: 6px;
+                overflow: hidden;
+                transition: border-color 0.2s, box-shadow 0.2s;
+
+                &:focus-within {
+                    border-color: var(--color-main-1);
+                    box-shadow: 0 0 8px rgba(0, 161, 255, 0.25);
+                }
+
+                input[type="number"] {
+                    width: 100%;
+                    min-height: 0;
+                    height: 100%;
+                    padding: 0 4px 0 10px;
+                    background: transparent;
+                    border: none !important;
+                    box-shadow: none !important;
+                    color: var(--color-text-1);
+                    font-size: 13px;
+                    text-align: center;
+                    -moz-appearance: textfield;
+                    appearance: textfield;
+
+                    &::-webkit-outer-spin-button,
+                    &::-webkit-inner-spin-button {
+                        -webkit-appearance: none;
+                        margin: 0;
+                    }
+                }
+
+                .caio-stepper-btns {
+                    display: flex;
+                    flex-direction: column;
+                    flex: 0 0 24px;
+                    width: 24px;
+                    background-color: rgba(0, 0, 0, 0.22);
+                    border-left: 1px solid rgba(255, 255, 255, 0.07);
+                }
+
+                .caio-step-btn {
+                    display: flex;
+                    flex: 1 1 50%;
+                    align-items: center;
+                    justify-content: center;
+                    padding: 0;
+                    margin: 0;
+                    background: transparent;
+                    border: none;
+                    color: var(--color-text-3);
+                    cursor: pointer;
+                    line-height: 1;
+                    transition: background-color 0.15s, color 0.15s;
+
+                    &.caio-step-up {
+                        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+                    }
+
+                    &:hover {
+                        background-color: rgba(0, 161, 255, 0.16);
+                        color: var(--color-main-1);
+                    }
+
+                    &:active {
+                        background-color: rgba(0, 161, 255, 0.28);
+                        color: var(--color-text-1);
+                    }
+
+                    svg {
+                        display: block;
+                        pointer-events: none;
+                    }
+                }
+            }
+
+            #caio_save_max_history_btn {
+                position: relative;
+                z-index: 1;
+                padding: 3px 15px;
+                background: linear-gradient(90deg, var(--color-main-2), var(--color-main-1), var(--color-main-2));
+                background-size: 200% 100%;
+                border: none;
+                border-radius: 6px;
+                box-shadow: 0 0 10px rgba(0, 162, 255, 0.2);
+                color: var(--color-text-1);
+                font-size: 12px;
+                line-height: 2;
+                cursor: pointer;
+                animation: gradientBackgroundAnimation 2s ease infinite;
+                transition: .5s cubic-bezier(0.075, 0.82, 0.165, 1);
+
+                &:hover {
+                    box-shadow: 0 0 15px rgba(0, 162, 255, 0.3);
+                    animation-duration: 1.2s;
+                    transform: scale(1.1);
+                }
+            }
+        }
+
         .caio-table-toolbar {
             display: flex;
+            flex-wrap: wrap;
             align-items: center;
             justify-content: space-between;
             gap: 10px;
             width: 100%;
             margin-top: 20px;
+        }
+
+        .caio-toolbar-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .caio-icon-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+
+            .dashicons {
+                width: 15px;
+                height: 15px;
+                font-size: 15px;
+                line-height: 1;
+            }
+
+            .caio-caret {
+                width: 14px;
+                height: 14px;
+                font-size: 14px;
+                margin-left: -1px;
+            }
+
+            &.is-active {
+                border-color: var(--color-main-1);
+                color: var(--color-main-1);
+            }
+        }
+
+        .caio-filter-badge {
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            min-width: 17px;
+            height: 17px;
+            padding: 0 5px;
+            margin-left: 2px;
+            background-color: var(--color-main-1);
+            border-radius: 10px;
+            color: var(--color-bg-4);
+            font-size: 11px;
+            font-weight: 700;
+            line-height: 1;
+        }
+
+        .caio-export-dropdown {
+            position: relative;
+            display: inline-block;
+        }
+
+        .caio-export-menu {
+            position: absolute;
+            top: calc(100% + 6px);
+            left: 0;
+            z-index: 50;
+            min-width: 215px;
+            padding: 6px;
+            background-color: var(--color-bg-2);
+            border: 1px solid var(--color-bg-1);
+            border-radius: 7px;
+            box-shadow: 0 8px 24px rgba(0, 0, 0, 0.65);
+            text-align: left;
+
+            .caio-export-option {
+                display: block;
+                width: 100%;
+                padding: 8px 12px;
+                background: transparent;
+                border: none;
+                border-radius: 5px;
+                color: var(--color-text-2);
+                font-size: 12px;
+                text-align: left;
+                cursor: pointer;
+                transition: background-color 0.15s, color 0.15s;
+
+                &:hover {
+                    background-color: rgba(0, 161, 255, 0.12);
+                    color: var(--color-main-1);
+                }
+            }
+        }
+
+        .caio-advanced-filter-panel {
+            margin-top: 12px;
+            padding: 16px;
+            background-color: var(--color-bg-2);
+            border: 1px solid var(--color-bg-1);
+            border-radius: 8px;
+            text-align: left;
+
+            .caio-filter-grid {
+                display: flex;
+                flex-wrap: wrap;
+                align-items: flex-end;
+                gap: 12px;
+            }
+
+            .caio-filter-field {
+                display: flex;
+                flex: 1 1 190px;
+                flex-direction: column;
+                gap: 6px;
+
+                label {
+                    color: var(--color-text-2);
+                    font-size: 12px;
+                    font-weight: 600;
+                }
+
+                input {
+                    width: 100%;
+                }
+            }
+
+            .caio-filter-actions {
+                display: flex;
+                align-items: flex-end;
+
+                .button {
+                    min-height: 33px;
+                    padding: 4px 12px;
+                }
+            }
+        }
+
+        .caio-history-footer {
+            margin-top: 10px;
+            font-style: italic;
         }
 
         #caio_ips_table,
@@ -109,7 +362,7 @@
                     padding: 0;
 
                     span.sorting-indicator:before {
-                        content: "\f142";
+                        content: "\f140";
                         font: normal 20px/1 dashicons;
                         speak: never;
                         display: inline-block;
@@ -133,6 +386,14 @@
 
             th.sortable.desc a span.sorting-indicator:before {
                 content: "\f140";
+            }
+
+            th.sortable.sorted a {
+                color: var(--color-text-1);
+
+                span.sorting-indicator:before {
+                    color: var(--color-main-1);
+                }
             }
 
             .ip-col,

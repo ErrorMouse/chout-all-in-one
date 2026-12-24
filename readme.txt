@@ -4,7 +4,7 @@ Tags:               admin, effects, security, seo, style
 Requires at least:  5.2
 Tested up to:       7.1
 Requires PHP:       7.4
-Stable tag:         1.2.0
+Stable tag:         1.3.0
 License:            GPLv2 or later
 License URI:        https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -57,6 +57,14 @@ No. All features are turned off by default so you can choose only what you need.
 Open the Chout AIO settings screen. When an enabled feature has its own settings, a Customize button appears next to it.
 
 == Changelog ==
+
+= 1.3.0 =
+
+* Feature: Added customizable maximum record limit for Block History (defaults to 1,000; set 0 for unlimited).
+* Feature: Added column sorting (by Blocked IP, Date & Time, and Accessed) to the Block History table in Block IPs.
+* Feature: Added Advanced Filter (by IP, URL, and User Agent) to the Block History table in Block IPs.
+* Feature: Added Export option to export currently filtered Block History records to CSV (all columns) or TXT (IPs only).
+* Tweak: Restored real visitor IP addresses behind Cloudflare reverse proxy in Block IPs by validating trusted Cloudflare CIDR ranges before reading CF-Connecting-IP.
 
 = 1.2.0 =
 

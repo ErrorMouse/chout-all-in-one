@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Chout - All in One 1.1.7\n"
+"Project-Id-Version: Chout - All in One 1.3.0\n"
 "Report-Msgid-Bugs-To: https://profiles.wordpress.org/nmtnguyen56/\n"
 "POT-Creation-Date: 2026-06-10 00:00+0700\n"
-"PO-Revision-Date: 2026-08-19 17:04+0700\n"
+"PO-Revision-Date: 2026-12-24 19:40+0700\n"
 "Last-Translator: Chout <https://profiles.wordpress.org/nmtnguyen56/>\n"
 "Language-Team: Vietnamese\n"
 "Language: vi\n"
@@ -337,3 +337,75 @@ msgstr "Bật cuộn trang mượt mà khi người dùng nhấp vào các liên
 
 msgid "Add buttery-smooth inertia scrolling to the entire page using the Lenis library."
 msgstr "Thêm hiệu ứng cuộn trang mượt mà cho toàn bộ trang bằng thư viện Lenis."
+
+msgid "Every 6 Hours"
+msgstr "Mỗi 6 giờ"
+
+msgid "Could not read file."
+msgstr "Không thể đọc tệp."
+
+msgid "Show User Agent"
+msgstr "Hiển thị User Agent"
+
+msgid "URL:"
+msgstr "URL:"
+
+msgid "User Agent:"
+msgstr "User Agent:"
+
+msgid "URL"
+msgstr "URL"
+
+msgid "User Agent"
+msgstr "User Agent"
+
+msgid "Advanced Filter"
+msgstr "Bộ lọc nâng cao"
+
+msgid "Filter by IP..."
+msgstr "Lọc theo IP..."
+
+msgid "Filter by URL..."
+msgstr "Lọc theo URL..."
+
+msgid "Filter by User Agent..."
+msgstr "Lọc theo User Agent..."
+
+msgid "Reset Filters"
+msgstr "Đặt lại bộ lọc"
+
+msgid "Export"
+msgstr "Xuất"
+
+msgid "Export CSV (.csv)"
+msgstr "Xuất CSV (.csv)"
+
+msgid "Export TXT - IPs only (.txt)"
+msgstr "Xuất TXT - Chỉ IP (.txt)"
+
+msgid "No matching records found."
+msgstr "Không tìm thấy bản ghi phù hợp."
+
+msgid "No records available to export."
+msgstr "Không có dữ liệu để xuất."
+
+msgid "Exported %d record(s) to CSV."
+msgstr "Đã xuất %d bản ghi ra tệp CSV."
+
+msgid "Exported %d IP(s) to TXT."
+msgstr "Đã xuất %d địa chỉ IP ra tệp TXT."
+
+msgid "Showing:"
+msgstr "Đang hiển thị:"
+
+msgid "Records blocked access attempts. Set the maximum number of recent entries to store (enter 0 for unlimited)."
+msgstr "Ghi lại các lần truy cập bị chặn. Đặt số lượng bản ghi gần nhất tối đa cần lưu trữ (nhập 0 để không giới hạn)."
+
+msgid "Max records:"
+msgstr "Số bản ghi tối đa:"
+
+msgid "Save"
+msgstr "Lưu"
+
+msgid "Please enter a valid number (0 or greater)."
+msgstr "Vui lòng nhập một số hợp lệ (lớn hơn hoặc bằng 0)."

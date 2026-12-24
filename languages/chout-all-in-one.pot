@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Chout - All in One 1.1.7\n"
+"Project-Id-Version: Chout - All in One 1.3.0\n"
 "Report-Msgid-Bugs-To: https://profiles.wordpress.org/nmtnguyen56/\n"
 "POT-Creation-Date: 2026-06-10 00:00+0700\n"
 "MIME-Version: 1.0\n"
@@ -336,4 +336,76 @@ msgid "Enable smooth animated scrolling when users click on anchor links. Preven
 msgstr ""
 
 msgid "Add buttery-smooth inertia scrolling to the entire page using the Lenis library."
+msgstr ""
+
+msgid "Every 6 Hours"
+msgstr ""
+
+msgid "Could not read file."
+msgstr ""
+
+msgid "Show User Agent"
+msgstr ""
+
+msgid "URL:"
+msgstr ""
+
+msgid "User Agent:"
+msgstr ""
+
+msgid "URL"
+msgstr ""
+
+msgid "User Agent"
+msgstr ""
+
+msgid "Advanced Filter"
+msgstr ""
+
+msgid "Filter by IP..."
+msgstr ""
+
+msgid "Filter by URL..."
+msgstr ""
+
+msgid "Filter by User Agent..."
+msgstr ""
+
+msgid "Reset Filters"
+msgstr ""
+
+msgid "Export"
+msgstr ""
+
+msgid "Export CSV (.csv)"
+msgstr ""
+
+msgid "Export TXT - IPs only (.txt)"
+msgstr ""
+
+msgid "No matching records found."
+msgstr ""
+
+msgid "No records available to export."
+msgstr ""
+
+msgid "Exported %d record(s) to CSV."
+msgstr ""
+
+msgid "Exported %d IP(s) to TXT."
+msgstr ""
+
+msgid "Showing:"
+msgstr ""
+
+msgid "Records blocked access attempts. Set the maximum number of recent entries to store (enter 0 for unlimited)."
+msgstr ""
+
+msgid "Max records:"
+msgstr ""
+
+msgid "Save"
+msgstr ""
+
+msgid "Please enter a valid number (0 or greater)."
 msgstr ""

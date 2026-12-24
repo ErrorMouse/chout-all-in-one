@@ -78,10 +78,6 @@ body.block-editor-iframe__body {
       font-size: 18px;
    }
 
-   p:not(.wp-block-pullquote p):not(.has-text-align-center p):not(.has-text-align-left p):not(.has-text-align-right p):not(.has-text-align-center):not(.has-text-align-left):not(.has-text-align-right) {
-      text-align: justify;
-   }
-
    /* Chu viet hoa - Thut dong ky tu dau tien */
 
    .has-drop-cap:first-letter {

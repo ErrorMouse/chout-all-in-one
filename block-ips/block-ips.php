@@ -10,7 +10,42 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 		const TRANSIENT_AIO_IPS    = 'chout_aio_github_blocked_ips';
 		const AIO_IPS_URL          = 'https://raw.githubusercontent.com/ErrorMouse/chout-all-in-one/refs/heads/main/List-Block-IPs.txt'; // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent
 		const OPTION_BLOCK_HISTORY = 'chout_aio_block_history';
+		const OPTION_MAX_HISTORY   = 'chout_aio_max_history_records';
 		const MAX_HISTORY_RECORDS  = 1000;
+
+		/**
+		 * Official Cloudflare IPv4 proxy ranges (https://www.cloudflare.com/ips-v4).
+		 */
+		const CLOUDFLARE_IPV4_CIDRS = array(
+			'173.245.48.0/20',
+			'103.21.244.0/22',
+			'103.22.200.0/22',
+			'103.31.4.0/22',
+			'141.101.64.0/18',
+			'108.162.192.0/18',
+			'190.93.240.0/20',
+			'188.114.96.0/20',
+			'197.234.240.0/22',
+			'198.41.128.0/17',
+			'162.158.0.0/15',
+			'104.16.0.0/13',
+			'104.24.0.0/14',
+			'172.64.0.0/13',
+			'131.0.72.0/22',
+		);
+
+		/**
+		 * Official Cloudflare IPv6 proxy ranges (https://www.cloudflare.com/ips-v6).
+		 */
+		const CLOUDFLARE_IPV6_CIDRS = array(
+			'2400:cb00::/32',
+			'2606:4700::/32',
+			'2803:f800::/32',
+			'2405:b500::/32',
+			'2405:8100::/32',
+			'2a06:98c0::/29',
+			'2c0f:f248::/32',
+		);
 
 		public static function init() {
 			add_action( 'admin_enqueue_scripts', array( __CLASS__, 'enqueue_assets' ) );
@@ -87,6 +122,23 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 						'error'                  => __( 'An error occurred. Please try again.', 'chout-all-in-one' ),
 						'empty_ip'               => __( 'Please enter an IP address.', 'chout-all-in-one' ),
 						'empty_file'             => __( 'Please select a CSV file.', 'chout-all-in-one' ),
+						'delete_label'           => __( 'Delete', 'chout-all-in-one' ),
+						'clear_all'              => __( 'Clear All', 'chout-all-in-one' ),
+						'show_user_agent'        => __( 'Show User Agent', 'chout-all-in-one' ),
+						'url_label'              => __( 'URL:', 'chout-all-in-one' ),
+						'user_agent_label'       => __( 'User Agent:', 'chout-all-in-one' ),
+						'no_history'             => __( 'No block history yet.', 'chout-all-in-one' ),
+						'no_matching_records'    => __( 'No matching records found.', 'chout-all-in-one' ),
+						'no_export_data'         => __( 'No records available to export.', 'chout-all-in-one' ),
+						/* translators: %d: number of exported records */
+						'exported_csv'           => __( 'Exported %d record(s) to CSV.', 'chout-all-in-one' ),
+						/* translators: %d: number of exported IP addresses */
+						'exported_txt'           => __( 'Exported %d IP(s) to TXT.', 'chout-all-in-one' ),
+						'csv_col_ip'             => __( 'Blocked IP', 'chout-all-in-one' ),
+						'csv_col_date'           => __( 'Date & Time', 'chout-all-in-one' ),
+						'csv_col_url'            => __( 'URL', 'chout-all-in-one' ),
+						'csv_col_ua'             => __( 'User Agent', 'chout-all-in-one' ),
+						'invalid_max_history'    => __( 'Please enter a valid number (0 or greater).', 'chout-all-in-one' ),
 					),
 				)
 			);
@@ -235,6 +287,33 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 					wp_send_json_success( array( 'history' => $history ) );
 					break;
 
+				case 'save_max_history':
+					$raw_limit = isset( $_POST['max_records'] ) ? sanitize_text_field( wp_unslash( $_POST['max_records'] ) ) : '';
+					$raw_limit = trim( $raw_limit );
+
+					if ( '' === $raw_limit || ! ctype_digit( $raw_limit ) ) {
+						wp_send_json_error( array( 'message' => __( 'Please enter a valid number (0 or greater).', 'chout-all-in-one' ) ) );
+					}
+
+					$max_records = intval( $raw_limit );
+					update_option( self::OPTION_MAX_HISTORY, $max_records, false );
+
+					if ( $max_records > 0 ) {
+						$history = self::get_block_history();
+						if ( count( $history ) > $max_records ) {
+							$history = array_slice( $history, 0, $max_records );
+							update_option( self::OPTION_BLOCK_HISTORY, $history, false );
+						}
+					}
+
+					wp_send_json_success(
+						array(
+							'message'     => __( 'Settings saved.', 'chout-all-in-one' ),
+							'max_records' => $max_records,
+						)
+					);
+					break;
+
 				case 'clear_block_history':
 					update_option( self::OPTION_BLOCK_HISTORY, array(), false );
 					wp_send_json_success( array( 'message' => __( 'Block history cleared.', 'chout-all-in-one' ) ) );
@@ -275,6 +354,15 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 			return is_array( $history ) ? $history : array();
 		}
 
+		public static function get_max_history_records() {
+			$val = get_option( self::OPTION_MAX_HISTORY, self::MAX_HISTORY_RECORDS );
+			if ( '' === $val || false === $val || ! is_numeric( $val ) ) {
+				return self::MAX_HISTORY_RECORDS;
+			}
+			$limit = intval( $val );
+			return $limit >= 0 ? $limit : self::MAX_HISTORY_RECORDS;
+		}
+
 		public static function log_blocked_ip( $ip ) {
 			$history = self::get_block_history();
 
@@ -292,9 +380,10 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 				)
 			);
 
-			// Keep only the most recent MAX_HISTORY_RECORDS
-			if ( count( $history ) > self::MAX_HISTORY_RECORDS ) {
-				$history = array_slice( $history, 0, self::MAX_HISTORY_RECORDS );
+			// Keep only the configured max records (0 = unlimited)
+			$max_records = self::get_max_history_records();
+			if ( $max_records > 0 && count( $history ) > $max_records ) {
+				$history = array_slice( $history, 0, $max_records );
 			}
 
 			update_option( self::OPTION_BLOCK_HISTORY, $history, false );
@@ -419,13 +508,158 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 
 		// --- Core Blocking Logic ---
 
+		/**
+		 * Normalize an IP address (strips IPv4-mapped IPv6 prefix and canonicalizes IPv6).
+		 *
+		 * @param string $ip Raw IP address.
+		 * @return string Valid normalized IP or empty string if invalid.
+		 */
+		private static function normalize_ip( $ip ) {
+			$ip = trim( (string) $ip );
+			if ( empty( $ip ) ) {
+				return '';
+			}
+
+			// Convert IPv4-mapped IPv6 (e.g. ::ffff:172.69.63.222) to standard IPv4.
+			if ( stripos( $ip, '::ffff:' ) === 0 ) {
+				$mapped_ipv4 = substr( $ip, 7 );
+				if ( filter_var( $mapped_ipv4, FILTER_VALIDATE_IP, FILTER_FLAG_IPV4 ) ) {
+					return $mapped_ipv4;
+				}
+			}
+
+			if ( ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+				return '';
+			}
+
+			if ( strpos( $ip, ':' ) !== false && function_exists( 'inet_pton' ) && function_exists( 'inet_ntop' ) ) {
+				$packed = inet_pton( $ip );
+				if ( false !== $packed ) {
+					$unpacked = inet_ntop( $packed );
+					if ( false !== $unpacked ) {
+						return strtolower( $unpacked );
+					}
+				}
+				return strtolower( $ip );
+			}
+
+			return $ip;
+		}
+
+		/**
+		 * Check whether a binary-packed IP belongs to a given CIDR range.
+		 *
+		 * @param string $ip_bin Packed binary IP from inet_pton().
+		 * @param string $cidr   CIDR range (e.g. 172.64.0.0/13 or 2a06:98c0::/29).
+		 * @return bool
+		 */
+		private static function ip_bin_in_cidr( $ip_bin, $cidr ) {
+			if ( ! is_string( $cidr ) || strpos( $cidr, '/' ) === false ) {
+				return false;
+			}
+
+			list( $subnet, $prefix_len ) = explode( '/', $cidr, 2 );
+			if ( ! filter_var( $subnet, FILTER_VALIDATE_IP ) || ! is_numeric( $prefix_len ) ) {
+				return false;
+			}
+
+			$subnet_bin = inet_pton( $subnet );
+			if ( false === $subnet_bin || strlen( $ip_bin ) !== strlen( $subnet_bin ) ) {
+				return false;
+			}
+
+			$prefix_len = (int) $prefix_len;
+			$max_bits   = strlen( $ip_bin ) * 8;
+			if ( $prefix_len < 0 || $prefix_len > $max_bits ) {
+				return false;
+			}
+
+			$full_bytes = intdiv( $prefix_len, 8 );
+			$rem_bits   = $prefix_len % 8;
+
+			if ( $full_bytes > 0 && substr( $ip_bin, 0, $full_bytes ) !== substr( $subnet_bin, 0, $full_bytes ) ) {
+				return false;
+			}
+
+			if ( $rem_bits > 0 ) {
+				$mask = ( 0xFF << ( 8 - $rem_bits ) ) & 0xFF;
+				if ( ( ord( $ip_bin[ $full_bytes ] ) & $mask ) !== ( ord( $subnet_bin[ $full_bytes ] ) & $mask ) ) {
+					return false;
+				}
+			}
+
+			return true;
+		}
+
+		/**
+		 * Determine whether an IP address belongs to Cloudflare's trusted proxy ranges.
+		 *
+		 * @param string $ip Normalized IP address.
+		 * @return bool
+		 */
+		public static function is_cloudflare_ip( $ip ) {
+			if ( empty( $ip ) || ! function_exists( 'inet_pton' ) || ! filter_var( $ip, FILTER_VALIDATE_IP ) ) {
+				return false;
+			}
+
+			$ip_bin = inet_pton( $ip );
+			if ( false === $ip_bin ) {
+				return false;
+			}
+
+			$is_ipv6 = ( strlen( $ip_bin ) === 16 );
+			$cidrs   = $is_ipv6 ? self::CLOUDFLARE_IPV6_CIDRS : self::CLOUDFLARE_IPV4_CIDRS;
+			$cidrs   = apply_filters( 'chout_aio_cloudflare_ip_ranges', $cidrs, $is_ipv6 );
+
+			if ( ! is_array( $cidrs ) ) {
+				return false;
+			}
+
+			foreach ( $cidrs as $cidr ) {
+				if ( self::ip_bin_in_cidr( $ip_bin, $cidr ) ) {
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		/**
+		 * Resolve the real client IP address, trusting CF-Connecting-IP only when
+		 * REMOTE_ADDR belongs to an official Cloudflare proxy range.
+		 *
+		 * @return string
+		 */
+		public static function get_client_ip() {
+			$remote_addr = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+			$remote_addr = self::normalize_ip( $remote_addr );
+
+			if ( empty( $remote_addr ) ) {
+				return '';
+			}
+
+			if ( ! empty( $_SERVER['HTTP_CF_CONNECTING_IP'] ) && self::is_cloudflare_ip( $remote_addr ) ) {
+				$cf_ip = sanitize_text_field( wp_unslash( $_SERVER['HTTP_CF_CONNECTING_IP'] ) );
+				if ( strpos( $cf_ip, ',' ) !== false ) {
+					$cf_parts = explode( ',', $cf_ip );
+					$cf_ip    = $cf_parts[0];
+				}
+				$cf_ip = self::normalize_ip( $cf_ip );
+				if ( ! empty( $cf_ip ) ) {
+					return $cf_ip;
+				}
+			}
+
+			return $remote_addr;
+		}
+
 		public static function check_and_block_ip() {
 			// Do not block in CLI
 			if ( ( defined( 'WP_CLI' ) && WP_CLI ) || ( function_exists( 'wp_is_cli' ) && wp_is_cli() ) || php_sapi_name() === 'cli' ) {
 				return;
 			}
 
-			$user_ip = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REMOTE_ADDR'] ) ) : '';
+			$user_ip = self::get_client_ip();
 			if ( empty( $user_ip ) ) {
 				return;
 			}
@@ -505,6 +739,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 			$custom_ips    = self::get_custom_ips();
 			$block_history = self::get_block_history();
 			$history_count = count( $block_history );
+			$max_history   = self::get_max_history_records();
 			?>
 			
 			<div class="chout-background-effect"></div>
@@ -615,16 +850,74 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 						</div>
 						<hr class="hr-h2">
 
-						<p><?php esc_html_e( 'Records blocked access attempts. Up to 1,000 most recent entries are stored.', 'chout-all-in-one' ); ?></p>
+						<p><?php esc_html_e( 'Records blocked access attempts. Set the maximum number of recent entries to store (enter 0 for unlimited).', 'chout-all-in-one' ); ?></p>
 
-						<div class="caio-table-toolbar">
-							<button type="button" id="caio_history_bulk_delete_btn" class="button button-secondary action" style="display:none;"><?php esc_html_e( 'Delete Selected', 'chout-all-in-one' ); ?></button>
-							<?php if ( $history_count > 0 ) : ?>
-								<button type="button" id="caio_clear_history_btn" class="button button-secondary caio-clear-history-btn">
+						<div class="caio-history-limit-bar">
+							<label for="caio_max_history_records"><?php esc_html_e( 'Max records:', 'chout-all-in-one' ); ?></label>
+							<div class="caio-number-stepper">
+								<input type="number" id="caio_max_history_records" min="0" step="1" value="<?php echo esc_attr( $max_history ); ?>" class="small-text">
+								<div class="caio-stepper-btns" aria-hidden="true">
+									<button type="button" class="caio-step-btn caio-step-up" tabindex="-1">
+										<svg viewBox="0 0 10 6" width="9" height="6" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 4.5L5 1.5L8.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+									</button>
+									<button type="button" class="caio-step-btn caio-step-down" tabindex="-1">
+										<svg viewBox="0 0 10 6" width="9" height="6" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 1.5L5 4.5L8.5 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+									</button>
+								</div>
+							</div>
+							<button type="button" id="caio_save_max_history_btn" class="button button-primary"><?php esc_html_e( 'Save', 'chout-all-in-one' ); ?></button>
+						</div>
+
+						<div class="caio-table-toolbar caio-history-toolbar">
+							<div class="caio-toolbar-actions">
+								<button type="button" id="caio_history_bulk_delete_btn" class="button button-secondary action" style="display:none;"><?php esc_html_e( 'Delete Selected', 'chout-all-in-one' ); ?></button>
+								<button type="button" id="caio_clear_history_btn" class="button button-secondary caio-clear-history-btn" <?php echo $history_count > 0 ? '' : 'style="display:none;"'; ?>>
 									<?php esc_html_e( 'Clear All', 'chout-all-in-one' ); ?>
 								</button>
-							<?php endif; ?>
+								<button type="button" id="caio_toggle_advanced_filter_btn" class="button button-secondary caio-icon-btn" aria-expanded="false" aria-controls="caio_history_advanced_filter">
+									<span class="dashicons dashicons-filter"></span>
+									<span><?php esc_html_e( 'Advanced Filter', 'chout-all-in-one' ); ?></span>
+									<span id="caio_active_filter_badge" class="caio-filter-badge" style="display:none;">0</span>
+								</button>
+								<div class="caio-export-dropdown">
+									<button type="button" id="caio_export_history_btn" class="button button-secondary caio-icon-btn" aria-haspopup="true" aria-expanded="false">
+										<span class="dashicons dashicons-download"></span>
+										<span><?php esc_html_e( 'Export', 'chout-all-in-one' ); ?></span>
+										<span class="dashicons dashicons-arrow-down-alt2 caio-caret"></span>
+									</button>
+									<div id="caio_export_history_menu" class="caio-export-menu" role="menu" style="display:none;">
+										<button type="button" class="caio-export-option" data-format="csv" role="menuitem">
+											<?php esc_html_e( 'Export CSV (.csv)', 'chout-all-in-one' ); ?>
+										</button>
+										<button type="button" class="caio-export-option" data-format="txt" role="menuitem">
+											<?php esc_html_e( 'Export TXT - IPs only (.txt)', 'chout-all-in-one' ); ?>
+										</button>
+									</div>
+								</div>
+							</div>
 							<input type="text" id="caio_search_history" placeholder="<?php esc_attr_e( 'Search history...', 'chout-all-in-one' ); ?>">
+						</div>
+
+						<div id="caio_history_advanced_filter" class="caio-advanced-filter-panel" style="display:none;">
+							<div class="caio-filter-grid">
+								<div class="caio-filter-field">
+									<label for="caio_filter_history_ip"><?php esc_html_e( 'Blocked IP', 'chout-all-in-one' ); ?></label>
+									<input type="text" id="caio_filter_history_ip" placeholder="<?php esc_attr_e( 'Filter by IP...', 'chout-all-in-one' ); ?>">
+								</div>
+								<div class="caio-filter-field">
+									<label for="caio_filter_history_url"><?php esc_html_e( 'URL', 'chout-all-in-one' ); ?></label>
+									<input type="text" id="caio_filter_history_url" placeholder="<?php esc_attr_e( 'Filter by URL...', 'chout-all-in-one' ); ?>">
+								</div>
+								<div class="caio-filter-field">
+									<label for="caio_filter_history_ua"><?php esc_html_e( 'User Agent', 'chout-all-in-one' ); ?></label>
+									<input type="text" id="caio_filter_history_ua" placeholder="<?php esc_attr_e( 'Filter by User Agent...', 'chout-all-in-one' ); ?>">
+								</div>
+								<div class="caio-filter-actions">
+									<button type="button" id="caio_reset_history_filters_btn" class="button button-secondary">
+										<?php esc_html_e( 'Reset Filters', 'chout-all-in-one' ); ?>
+									</button>
+								</div>
+							</div>
 						</div>
 
 						<div style="overflow-x: auto;">
@@ -634,35 +927,51 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 										<td class="column-cb check-column">
 											<input id="cb-history-select-all" type="checkbox">
 										</td>
-										<th scope="col" style="width:200px;"><?php esc_html_e( 'Blocked IP', 'chout-all-in-one' ); ?></th>
-										<th scope="col" style="width:180px;"><?php esc_html_e( 'Date & Time', 'chout-all-in-one' ); ?></th>
-										<th scope="col" style="width: 100%; min-width:300px;"><?php esc_html_e( 'Accessed', 'chout-all-in-one' ); ?></th>
+										<th scope="col" class="sortable desc" data-sort="ip" style="width:200px;">
+											<a href="#"><span><?php esc_html_e( 'Blocked IP', 'chout-all-in-one' ); ?></span><span class="sorting-indicator"></span></a>
+										</th>
+										<th scope="col" class="sortable desc sorted" data-sort="date" style="width:180px;">
+											<a href="#"><span><?php esc_html_e( 'Date & Time', 'chout-all-in-one' ); ?></span><span class="sorting-indicator"></span></a>
+										</th>
+										<th scope="col" class="sortable desc" data-sort="accessed" style="width: 100%; min-width:300px;">
+											<a href="#"><span><?php esc_html_e( 'Accessed', 'chout-all-in-one' ); ?></span><span class="sorting-indicator"></span></a>
+										</th>
 										<th scope="col" style="width:100px;"><?php esc_html_e( 'Actions', 'chout-all-in-one' ); ?></th>
 									</tr>
 								</thead>
 								<tbody id="history-list">
 									<?php if ( empty( $block_history ) ) : ?>
-										<tr class="no-items"><td class="colspanchange" colspan="6"><?php esc_html_e( 'No block history yet.', 'chout-all-in-one' ); ?></td></tr>
+										<tr class="no-items"><td class="colspanchange" colspan="5"><?php esc_html_e( 'No block history yet.', 'chout-all-in-one' ); ?></td></tr>
 									<?php else : ?>
-										<?php foreach ( $block_history as $index => $entry ) : ?>
-											<tr class="hide" data-index="<?php echo esc_attr( $index ); ?>">
+										<?php foreach ( $block_history as $index => $entry ) :
+											$entry_ip   = isset( $entry['ip'] ) ? (string) $entry['ip'] : '';
+											$entry_date = isset( $entry['date'] ) ? (string) $entry['date'] : '';
+											$entry_url  = isset( $entry['url'] ) ? (string) $entry['url'] : '';
+											$entry_ua   = isset( $entry['user_agent'] ) ? (string) $entry['user_agent'] : '';
+											?>
+											<tr class="hide"
+												data-index="<?php echo esc_attr( $index ); ?>"
+												data-ip="<?php echo esc_attr( $entry_ip ); ?>"
+												data-date="<?php echo esc_attr( $entry_date ); ?>"
+												data-url="<?php echo esc_attr( $entry_url ); ?>"
+												data-ua="<?php echo esc_attr( $entry_ua ); ?>">
 												<th scope="row" class="check-column">
 													<input type="checkbox" name="history_index[]" value="<?php echo esc_attr( $index ); ?>">
 												</th>
-												<td class="history-ip-col" title="<?php echo esc_html( $entry['ip'] ); ?>"><?php echo esc_html( $entry['ip'] ); ?></td>
-												<td class="history-date-col"><?php echo esc_html( $entry['date'] ); ?></td>
+												<td class="history-ip-col" title="<?php echo esc_attr( $entry_ip ); ?>"><?php echo esc_html( $entry_ip ); ?></td>
+												<td class="history-date-col"><?php echo esc_html( $entry_date ); ?></td>
 												<td class="history-url-col">
 													<span class="hide-text" hidden>
 														<button type="button" class="caio-ua-toggle" title="<?php esc_attr_e( 'Show User Agent', 'chout-all-in-one' ); ?>" aria-expanded="false">
 															<span class="dashicons dashicons-visibility"></span>
 														</button>
-														<span class="caio-url-text hide" hidden title="<?php echo esc_attr( $entry['url'] ); ?>">
-															<span><strong>URL:</strong><br></span>
-															<?php echo esc_html( $entry['url'] ); ?>
+														<span class="caio-url-text hide" hidden title="<?php echo esc_attr( $entry_url ); ?>">
+															<span><strong><?php esc_html_e( 'URL:', 'chout-all-in-one' ); ?></strong><br></span>
+															<?php echo esc_html( $entry_url ); ?>
 														</span>
 														<span class="caio-ua-text hide" hidden>
-															<strong>User Agent:</strong><br>
-															<?php echo esc_html( $entry['user_agent'] ); ?>
+															<strong><?php esc_html_e( 'User Agent:', 'chout-all-in-one' ); ?></strong><br>
+															<?php echo esc_html( $entry_ua ); ?>
 														</span>
 													</span>
 												</td>
@@ -676,11 +985,9 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 							</table>
 						</div>
 
-						<?php if ( $history_count > 0 ) : ?>
-							<div style="margin-top: 10px; font-style: italic;">
-								(<?php echo esc_html_e( 'Total:', 'chout-all-in-one' )," " ?><span class="caio-history-badge"><?php echo esc_html( $history_count ); ?></span>.)
-							</div>
-						<?php endif; ?>
+						<div id="caio_history_footer" class="caio-history-footer" <?php echo $history_count > 0 ? '' : 'style="display:none;"'; ?>>
+							(<span id="caio_history_showing_wrap" style="display:none;"><?php esc_html_e( 'Showing:', 'chout-all-in-one' ); ?> <span class="caio-history-filtered-count"><?php echo esc_html( $history_count ); ?></span> / </span><?php esc_html_e( 'Total:', 'chout-all-in-one' ); ?> <span class="caio-history-badge"><?php echo esc_html( $history_count ); ?></span>.)
+						</div>
 					</div>
 
 				</div>
