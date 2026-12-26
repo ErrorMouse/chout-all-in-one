@@ -235,10 +235,14 @@ body {
         }
 
         .button {
-            min-height: unset;
+            min-height: 30px;
             border: thin solid var(--color-bg-1);
             border-radius: 5px;
             line-height: 1.8;
+        }
+
+        .button-primary {
+            min-height: unset;
         }
 
         .button-secondary {

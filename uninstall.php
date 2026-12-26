@@ -40,16 +40,36 @@ function chout_aio_uninstall_site() {
 	
 	// Clean up Block IPs data
 	delete_option( 'chout_aio_custom_blocked_ips' );
+	delete_option( 'chout_aio_whitelisted_ips' );
 	delete_option( 'chout_aio_use_aio_ips' );
+	delete_option( 'chout_aio_last_sync_time' );
+	delete_option( 'chout_aio_block_ips_early_mu' );
 	delete_option( 'chout_aio_block_history' );
 	delete_option( 'chout_aio_max_history_records' );
+	delete_option( 'chout_aio_log_throttle_seconds' );
+	delete_option( 'chout_aio_block_history_db_version' );
 	delete_transient( 'chout_aio_github_blocked_ips' );
+	delete_transient( 'chout_aio_blocklist_rebuild_lock' );
+	wp_clear_scheduled_hook( 'chout_aio_daily_ip_update' );
+
+	// Drop dedicated Block History table
+	global $wpdb;
+	$chout_aio_history_table = $wpdb->prefix . 'chout_aio_block_history';
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$wpdb->query( "DROP TABLE IF EXISTS {$chout_aio_history_table}" );
 
 	// Remove generated PHP hash file
 	$upload_dir = wp_upload_dir();
 	$file_path  = $upload_dir['basedir'] . '/chout-aio-blocked-ips.php';
 	if ( file_exists( $file_path ) ) {
 		wp_delete_file( $file_path );
+	}
+
+	// Remove optional Early Blocking MU-Plugin drop-in
+	$mu_dir  = defined( 'WPMU_PLUGIN_DIR' ) ? WPMU_PLUGIN_DIR : WP_CONTENT_DIR . '/mu-plugins';
+	$mu_file = trailingslashit( $mu_dir ) . 'chout-aio-block-ips-early.php';
+	if ( file_exists( $mu_file ) ) {
+		wp_delete_file( $mu_file );
 	}
 
 	chout_aio_delete_settings_updated_transients();

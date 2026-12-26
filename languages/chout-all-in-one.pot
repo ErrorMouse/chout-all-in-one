@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Chout - All in One 1.3.1\n"
+"Project-Id-Version: Chout - All in One 1.3.2\n"
 "Report-Msgid-Bugs-To: https://profiles.wordpress.org/nmtnguyen56/\n"
 "POT-Creation-Date: 2026-06-10 00:00+0700\n"
 "MIME-Version: 1.0\n"
@@ -408,4 +408,167 @@ msgid "Save"
 msgstr ""
 
 msgid "Please enter a valid number (0 or greater)."
+msgstr ""
+
+msgid "Please enter an IP address, prefix, or CIDR range."
+msgstr ""
+
+msgid "Please paste at least one IP address, prefix, or CIDR range."
+msgstr ""
+
+msgid "Syncing..."
+msgstr ""
+
+msgid "Sync Now"
+msgstr ""
+
+msgid "Adding..."
+msgstr ""
+
+msgid "Saving..."
+msgstr ""
+
+msgid "Your current IP is already in the whitelist."
+msgstr ""
+
+msgid "Enable the AIO Blocklist first before syncing."
+msgstr ""
+
+msgid "Synced %d IP entries from AIO Blocklist."
+msgstr ""
+
+msgid "Early Blocking (MU-Plugin) enabled."
+msgstr ""
+
+msgid "Early Blocking (MU-Plugin) disabled."
+msgstr ""
+
+msgid "Whitelist saved (%d entries)."
+msgstr ""
+
+msgid "Skipped %d invalid line(s)."
+msgstr ""
+
+msgid "Invalid IP, prefix, or CIDR format."
+msgstr ""
+
+msgid "Cannot block your current IP, server IP, or localhost."
+msgstr ""
+
+msgid "%d duplicate(s)"
+msgstr ""
+
+msgid "%d invalid"
+msgstr ""
+
+msgid "%d protected self/server IP(s)"
+msgstr ""
+
+msgid "Added %d IP(s)."
+msgstr ""
+
+msgid "Skipped: %s."
+msgstr ""
+
+msgid "No new IPs were added."
+msgstr ""
+
+msgid "Skipped %d protected self/server IP(s)."
+msgstr ""
+
+msgid "Failed to fetch AIO Blocklist (HTTP %d)."
+msgstr ""
+
+msgid "Could not create wp-content/mu-plugins directory. Check file permissions."
+msgstr ""
+
+msgid "wp-content/mu-plugins is not writable. Check file permissions."
+msgstr ""
+
+msgid "Failed to write MU-Plugin file."
+msgstr ""
+
+msgid "Use the community-provided blacklist to block known malicious IPs automatically (auto-syncs every 6 hours)."
+msgstr ""
+
+msgid "Installs a lightweight MU-Plugin drop-in so blocked IPs are rejected before other plugins and themes load."
+msgstr ""
+
+msgid "Early Blocking (Runs before other plugins & theme)"
+msgstr ""
+
+msgid "AIO Provided IPs:"
+msgstr ""
+
+msgid "Last synced:"
+msgstr ""
+
+msgid "Never"
+msgstr ""
+
+msgid "Whitelist IPs"
+msgstr ""
+
+msgid "IPs, prefixes, or CIDR ranges listed here will never be blocked (overrides both AIO Blocklist and Custom Blocklist)."
+msgstr ""
+
+msgid "Auto-protected:"
+msgstr ""
+
+msgid "Your current IP:"
+msgstr ""
+
+msgid ""
+"One IP, prefix, or CIDR per line, e.g.\n"
+"203.0.113.10\n"
+"198.51.100.25\n"
+"192.168.1.0/24"
+msgstr ""
+
+msgid "Add My Current IP"
+msgstr ""
+
+msgid "Save Whitelist"
+msgstr ""
+
+msgid "Add specific IPs, partial prefixes (e.g., 206.189.), or CIDR ranges (e.g., 145.223.128.0/18, 2a0e:d604:1::/48) you want to block."
+msgstr ""
+
+msgid "IP, Prefix, or CIDR"
+msgstr ""
+
+msgid "Bulk Add"
+msgstr ""
+
+msgid "Upload a CSV file containing IPs/CIDRs (Column 1: IP, Column 2: Note), or use Bulk Add to paste a list."
+msgstr ""
+
+msgid "Paste IPs, prefixes, or CIDRs (one per line; optional inline note after comma):"
+msgstr ""
+
+msgid ""
+"198.51.100.0/24, Scraper subnet\n"
+"203.0.113.45\n"
+"2001:db8:1::2"
+msgstr ""
+
+msgid "Default Note for all lines (Optional)"
+msgstr ""
+
+msgid "Add All IPs"
+msgstr ""
+
+msgid "Records blocked access attempts in a dedicated database table. Set max records (0 = unlimited) and per-IP log throttle in seconds (0 = log every hit)."
+msgstr ""
+
+msgid "Log throttle (s):"
+msgstr ""
+
+msgid "Block IPs sections"
+msgstr ""
+
+msgid "AIO Blocklist"
+msgstr ""
+
+msgid "Custom Lists"
 msgstr ""

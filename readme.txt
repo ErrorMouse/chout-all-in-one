@@ -4,7 +4,7 @@ Tags:               admin, effects, security, seo, style
 Requires at least:  5.2
 Tested up to:       7.2
 Requires PHP:       7.4
-Stable tag:         1.3.1
+Stable tag:         1.3.2
 License:            GPLv2 or later
 License URI:        https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -57,6 +57,18 @@ No. All features are turned off by default so you can choose only what you need.
 Open the Chout AIO settings screen. When an enabled feature has its own settings, a Customize button appears next to it.
 
 == Changelog ==
+
+= 1.3.2 =
+
+* Fix: Resolved two IPv6 bugs in Block IPs where valid IPv6 addresses ending in `::` (e.g. `2001:41d0:2:8aa0::`) were mistakenly turned into `/64` prefixes and uncompressed/uppercase IPv6 entries failed to match incoming visitors.
+* Fix: Made compiled blocklist file writes atomic (temp file + rename) with `opcache_invalidate()` to prevent 500 parse errors under concurrent requests and stale OPcache reads.
+* Feature: Added full IPv4 and IPv6 CIDR range blocking support (e.g. `/18`, `/24`, `/48`, `/64`) alongside O(1) exact/prefix matching.
+* Feature: Added self-lockout protection and a Whitelist IPs card (auto-protecting localhost, `SERVER_ADDR`, and blocking accidental self-banning, with 1-click "Add My Current IP").
+* Feature: Added optional Early Blocking (MU-Plugin drop-in) to reject blocked IPs before regular plugins and themes load, and moved default blocking earlier from `init` to `plugins_loaded` (`-9998`).
+* Feature: Added "Sync Now" button with last-sync timestamp/counter for AIO Blocklist and a "Bulk Add" textarea for pasting multiple IPs/CIDRs at once.
+* UI: Organized the Block IPs settings screen into a 3-tab horizontal navigation bar (AIO Blocklist, Custom Lists, and Block History).
+* Tweak: Migrated Block History from `wp_options` to a dedicated MySQL table with configurable per-IP write throttling (defaults to 3 seconds) to prevent database lock contention and option bloat.
+* Tweak: Automatically rebuild missing compiled blocklist files, and clean up cron events, MU-Plugin drop-ins, and custom history tables on disable/uninstall.
 
 = 1.3.0 =
 

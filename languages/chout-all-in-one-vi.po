@@ -1,9 +1,9 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Chout - All in One 1.3.1\n"
+"Project-Id-Version: Chout - All in One 1.3.2\n"
 "Report-Msgid-Bugs-To: https://profiles.wordpress.org/nmtnguyen56/\n"
 "POT-Creation-Date: 2026-06-10 00:00+0700\n"
-"PO-Revision-Date: 2026-12-25 12:31+0700\n"
+"PO-Revision-Date: 2026-12-26 15:35+0700\n"
 "Last-Translator: Chout <https://profiles.wordpress.org/nmtnguyen56/>\n"
 "Language-Team: Vietnamese\n"
 "Language: vi\n"
@@ -409,3 +409,173 @@ msgstr "Lưu"
 
 msgid "Please enter a valid number (0 or greater)."
 msgstr "Vui lòng nhập một số hợp lệ (lớn hơn hoặc bằng 0)."
+
+msgid "Please enter an IP address, prefix, or CIDR range."
+msgstr "Vui lòng nhập địa chỉ IP, tiền tố hoặc dải CIDR."
+
+msgid "Please paste at least one IP address, prefix, or CIDR range."
+msgstr "Vui lòng dán ít nhất một địa chỉ IP, tiền tố hoặc dải CIDR."
+
+msgid "Syncing..."
+msgstr "Đang đồng bộ..."
+
+msgid "Sync Now"
+msgstr "Đồng bộ ngay"
+
+msgid "Adding..."
+msgstr "Đang thêm..."
+
+msgid "Saving..."
+msgstr "Đang lưu..."
+
+msgid "Your current IP is already in the whitelist."
+msgstr "IP hiện tại của bạn đã có trong danh sách trắng."
+
+msgid "Enable the AIO Blocklist first before syncing."
+msgstr "Vui lòng bật AIO Blocklist trước khi đồng bộ."
+
+msgid "Synced %d IP entries from AIO Blocklist."
+msgstr "Đã đồng bộ %d mục IP từ AIO Blocklist."
+
+msgid "Early Blocking (MU-Plugin) enabled."
+msgstr "Đã bật Chặn sớm (MU-Plugin)."
+
+msgid "Early Blocking (MU-Plugin) disabled."
+msgstr "Đã tắt Chặn sớm (MU-Plugin)."
+
+msgid "Whitelist saved (%d entries)."
+msgstr "Đã lưu danh sách trắng (%d mục)."
+
+msgid "Skipped %d invalid line(s)."
+msgstr "Đã bỏ qua %d dòng không hợp lệ."
+
+msgid "Invalid IP, prefix, or CIDR format."
+msgstr "Định dạng IP, tiền tố hoặc CIDR không hợp lệ."
+
+msgid "Cannot block your current IP, server IP, or localhost."
+msgstr "Không thể chặn IP hiện tại của bạn, IP máy chủ hoặc localhost."
+
+msgid "%d duplicate(s)"
+msgstr "%d trùng lặp"
+
+msgid "%d invalid"
+msgstr "%d không hợp lệ"
+
+msgid "%d protected self/server IP(s)"
+msgstr "%d IP máy chủ/bản thân được bảo vệ"
+
+msgid "Added %d IP(s)."
+msgstr "Đã thêm %d IP."
+
+msgid "Skipped: %s."
+msgstr "Đã bỏ qua: %s."
+
+msgid "No new IPs were added."
+msgstr "Không có IP mới nào được thêm."
+
+msgid "Skipped %d protected self/server IP(s)."
+msgstr "Đã bỏ qua %d IP máy chủ/bản thân được bảo vệ."
+
+msgid "Failed to fetch AIO Blocklist (HTTP %d)."
+msgstr "Không thể tải AIO Blocklist (HTTP %d)."
+
+msgid "Could not create wp-content/mu-plugins directory. Check file permissions."
+msgstr "Không thể tạo thư mục wp-content/mu-plugins. Vui lòng kiểm tra quyền ghi tệp."
+
+msgid "wp-content/mu-plugins is not writable. Check file permissions."
+msgstr "Thư mục wp-content/mu-plugins không có quyền ghi. Vui lòng kiểm tra quyền tệp."
+
+msgid "Failed to write MU-Plugin file."
+msgstr "Không thể ghi tệp MU-Plugin."
+
+msgid "Use the community-provided blacklist to block known malicious IPs automatically (auto-syncs every 6 hours)."
+msgstr "Sử dụng danh sách đen do cộng đồng cung cấp để tự động chặn các IP độc hại đã biết (tự đồng bộ mỗi 6 giờ)."
+
+msgid "Installs a lightweight MU-Plugin drop-in so blocked IPs are rejected before other plugins and themes load."
+msgstr "Cài đặt một tệp MU-Plugin gọn nhẹ để từ chối các IP bị chặn trước khi các plugin khác và giao diện được nạp."
+
+msgid "Early Blocking (Runs before other plugins & theme)"
+msgstr "Chặn sớm (Chạy trước các plugin khác & giao diện)"
+
+msgid "AIO Provided IPs:"
+msgstr "IP do AIO cung cấp:"
+
+msgid "Last synced:"
+msgstr "Đồng bộ lần cuối:"
+
+msgid "Never"
+msgstr "Chưa bao giờ"
+
+msgid "Whitelist IPs"
+msgstr "Danh sách trắng IP"
+
+msgid "IPs, prefixes, or CIDR ranges listed here will never be blocked (overrides both AIO Blocklist and Custom Blocklist)."
+msgstr "Các IP, tiền tố hoặc dải CIDR được liệt kê tại đây sẽ không bao giờ bị chặn (ưu tiên cao hơn cả AIO Blocklist và Danh sách chặn tùy chỉnh)."
+
+msgid "Auto-protected:"
+msgstr "Tự động bảo vệ:"
+
+msgid "Your current IP:"
+msgstr "IP hiện tại của bạn:"
+
+msgid ""
+"One IP, prefix, or CIDR per line, e.g.\n"
+"203.0.113.10\n"
+"198.51.100.25\n"
+"192.168.1.0/24"
+msgstr ""
+"Mỗi dòng một IP, tiền tố hoặc CIDR, ví dụ:\n"
+"203.0.113.10\n"
+"198.51.100.25\n"
+"192.168.1.0/24"
+
+msgid "Add My Current IP"
+msgstr "Thêm IP hiện tại của tôi"
+
+msgid "Save Whitelist"
+msgstr "Lưu danh sách trắng"
+
+msgid "Add specific IPs, partial prefixes (e.g., 206.189.), or CIDR ranges (e.g., 145.223.128.0/18, 2a0e:d604:1::/48) you want to block."
+msgstr "Thêm các IP cụ thể, tiền tố IP (ví dụ: 206.189.) hoặc dải CIDR (ví dụ: 145.223.128.0/18, 2a0e:d604:1::/48) mà bạn muốn chặn."
+
+msgid "IP, Prefix, or CIDR"
+msgstr "IP, tiền tố hoặc CIDR"
+
+msgid "Bulk Add"
+msgstr "Thêm hàng loạt"
+
+msgid "Upload a CSV file containing IPs/CIDRs (Column 1: IP, Column 2: Note), or use Bulk Add to paste a list."
+msgstr "Tải lên tệp CSV chứa danh sách IP/CIDR (Cột 1: IP, Cột 2: Ghi chú), hoặc dùng Thêm hàng loạt để dán danh sách."
+
+msgid "Paste IPs, prefixes, or CIDRs (one per line; optional inline note after comma):"
+msgstr "Dán danh sách IP, tiền tố hoặc CIDR (mỗi dòng một mục; có thể thêm ghi chú sau dấu phẩy):"
+
+msgid ""
+"198.51.100.0/24, Scraper subnet\n"
+"203.0.113.45\n"
+"2001:db8:1::2"
+msgstr ""
+"198.51.100.0/24, Dải IP bot cào\n"
+"203.0.113.45\n"
+"2001:db8:1::2"
+
+msgid "Default Note for all lines (Optional)"
+msgstr "Ghi chú mặc định cho tất cả các dòng (Tùy chọn)"
+
+msgid "Add All IPs"
+msgstr "Thêm tất cả IP"
+
+msgid "Records blocked access attempts in a dedicated database table. Set max records (0 = unlimited) and per-IP log throttle in seconds (0 = log every hit)."
+msgstr "Ghi lại các lần truy cập bị chặn vào bảng cơ sở dữ liệu riêng. Đặt số bản ghi tối đa (0 = không giới hạn) và thời gian giãn cách ghi log theo giây cho mỗi IP (0 = ghi mọi lượt)."
+
+msgid "Log throttle (s):"
+msgstr "Giãn cách ghi log (giây):"
+
+msgid "Block IPs sections"
+msgstr "Các mục Block IPs"
+
+msgid "AIO Blocklist"
+msgstr "AIO Blocklist"
+
+msgid "Custom Lists"
+msgstr "Danh sách tùy chỉnh"

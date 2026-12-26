@@ -1,7 +1,74 @@
 jQuery(document).ready(function($) {
-    const ajax_url = choutAioBlockIps.ajax_url;
-    const nonce = choutAioBlockIps.nonce;
-    const texts = choutAioBlockIps.texts;
+    const ajax_url   = choutAioBlockIps.ajax_url;
+    const nonce      = choutAioBlockIps.nonce;
+    const texts      = choutAioBlockIps.texts;
+    const currentIp  = choutAioBlockIps.current_ip || '';
+
+    // =============================================
+    // Horizontal Tabs Navigation
+    // =============================================
+    const DEFAULT_TAB = 'aio-blocklist';
+    const validTabs   = new Set(['aio-blocklist', 'custom-lists', 'block-history']);
+    let activeTab     = DEFAULT_TAB;
+    let pollTimer     = null;
+
+    function activateTab(tabId, updateUrlHash = true) {
+        if (!validTabs.has(tabId)) {
+            tabId = DEFAULT_TAB;
+        }
+        activeTab = tabId;
+
+        $('.caio-tab-btn').each(function() {
+            const isTarget = $(this).data('tab') === tabId;
+            $(this)
+                .toggleClass('is-active', isTarget)
+                .attr('aria-selected', isTarget ? 'true' : 'false');
+        });
+
+        $('.caio-tab-panel').each(function() {
+            const isTarget = $(this).data('tab-panel') === tabId;
+            $(this)
+                .toggleClass('is-active', isTarget)
+                .prop('hidden', !isTarget);
+        });
+
+        if (updateUrlHash && window.history && typeof window.history.replaceState === 'function') {
+            const baseUrl = window.location.pathname + window.location.search;
+            const newUrl  = tabId === DEFAULT_TAB ? baseUrl : baseUrl + '#tab-' + tabId;
+            window.history.replaceState(null, '', newUrl);
+        }
+
+        // Refresh Block History when user clicks onto the History tab (not on initial PHP-rendered load)
+        if (updateUrlHash && tabId === 'block-history' && typeof refreshHistory === 'function') {
+            clearTimeout(pollTimer);
+            refreshHistory();
+        }
+    }
+
+    $('.caio-tabs-nav').on('click', '.caio-tab-btn', function() {
+        activateTab($(this).data('tab'), true);
+    });
+
+    // Keyboard navigation (Left/Right arrow keys on tab buttons)
+    $('.caio-tabs-nav').on('keydown', '.caio-tab-btn', function(e) {
+        if (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft') {
+            return;
+        }
+        e.preventDefault();
+        const $btns = $('.caio-tab-btn');
+        const idx   = $btns.index(this);
+        const next  = e.key === 'ArrowRight'
+            ? (idx + 1) % $btns.length
+            : (idx - 1 + $btns.length) % $btns.length;
+        $btns.eq(next).trigger('focus').trigger('click');
+    });
+
+    // Initialize tab from URL hash if present (keeps user on same tab after reload);
+    // fresh visits from the admin menu have no hash and always default to AIO Blocklist.
+    const hashMatch = window.location.hash.match(/^#tab-([a-z-]+)$/);
+    if (hashMatch && validTabs.has(hashMatch[1])) {
+        activateTab(hashMatch[1], false);
+    }
 
     function showMessage(msg, isError = false) {
         if (typeof caioShowToast === 'function') {
@@ -28,13 +95,160 @@ jQuery(document).ready(function($) {
         }, function(res) {
             if(res.success) {
                 showMessage(res.data.message);
-                // Optionally reload to see new IPs if just enabled, but let's just show success
                 if(use_aio) {
                     setTimeout(() => location.reload(), 1000);
                 }
             } else {
                 showMessage(res.data.message || texts.error, true);
             }
+        });
+    });
+
+    // Toggle Early Blocking (MU-Plugin)
+    $('#caio_early_mu_plugin').on('change', function() {
+        const $cb    = $(this);
+        const enable = $cb.is(':checked') ? 1 : 0;
+        $cb.prop('disabled', true);
+
+        $.post(ajax_url, {
+            action: 'chout_aio_block_ips_action',
+            type: 'toggle_early_mu_plugin',
+            nonce: nonce,
+            enable: enable
+        }, function(res) {
+            $cb.prop('disabled', false);
+            if (res.success) {
+                showMessage(res.data.message);
+            } else {
+                $cb.prop('checked', !enable);
+                showMessage((res.data && res.data.message) || texts.error, true);
+            }
+        }).fail(function() {
+            $cb.prop('disabled', false);
+            $cb.prop('checked', !enable);
+            showMessage(texts.error, true);
+        });
+    });
+
+    // Sync Now (AIO Blocklist)
+    $('#caio_sync_aio_btn').on('click', function() {
+        const $btn   = $(this);
+        const $label = $btn.find('span:last');
+        $btn.prop('disabled', true).addClass('is-syncing');
+        $label.text(texts.syncing || 'Syncing...');
+
+        $.post(ajax_url, {
+            action: 'chout_aio_block_ips_action',
+            type: 'sync_aio_ips',
+            nonce: nonce
+        }, function(res) {
+            $btn.prop('disabled', false).removeClass('is-syncing');
+            $label.text(texts.sync_now || 'Sync Now');
+
+            if (res.success) {
+                if (typeof res.data.ips_text === 'string') {
+                    $('#caio_aio_ips_textarea').val(res.data.ips_text);
+                }
+                if (typeof res.data.count === 'number') {
+                    $('#caio_aio_count_badge').text(res.data.count.toLocaleString());
+                }
+                if (res.data.last_sync) {
+                    $('#caio_last_sync_text').text(res.data.last_sync);
+                }
+                showMessage(res.data.message);
+            } else {
+                showMessage((res.data && res.data.message) || texts.error, true);
+            }
+        }).fail(function() {
+            $btn.prop('disabled', false).removeClass('is-syncing');
+            $label.text(texts.sync_now || 'Sync Now');
+            showMessage(texts.error, true);
+        });
+    });
+
+    // Whitelist: Add My Current IP
+    $('#caio_add_my_ip_whitelist_btn').on('click', function() {
+        if (!currentIp) {
+            return;
+        }
+        const $ta   = $('#caio_whitelist_textarea');
+        const lines = $ta.val().split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        if (lines.includes(currentIp)) {
+            showMessage(texts.ip_already_whitelisted || 'Your current IP is already in the whitelist.');
+            return;
+        }
+        lines.push(currentIp);
+        $ta.val(lines.join('\n'));
+        $('#caio_save_whitelist_btn').trigger('click');
+    });
+
+    // Whitelist: Save
+    $('#caio_save_whitelist_btn').on('click', function() {
+        const $btn = $(this);
+        const origText = $btn.text();
+        $btn.prop('disabled', true).text(texts.saving || 'Saving...');
+
+        $.post(ajax_url, {
+            action: 'chout_aio_block_ips_action',
+            type: 'save_whitelist',
+            nonce: nonce,
+            whitelist: $('#caio_whitelist_textarea').val()
+        }, function(res) {
+            $btn.prop('disabled', false).text(origText);
+            if (res.success) {
+                if (typeof res.data.whitelist_text === 'string') {
+                    $('#caio_whitelist_textarea').val(res.data.whitelist_text);
+                }
+                showMessage(res.data.message);
+            } else {
+                showMessage((res.data && res.data.message) || texts.error, true);
+            }
+        }).fail(function() {
+            $btn.prop('disabled', false).text(origText);
+            showMessage(texts.error, true);
+        });
+    });
+
+    // Bulk Add panel toggle
+    $('#caio_toggle_bulk_add_btn').on('click', function() {
+        const $panel = $('#caio_bulk_add_panel');
+        const isExpanded = $(this).attr('aria-expanded') === 'true';
+        $(this).attr('aria-expanded', isExpanded ? 'false' : 'true').toggleClass('is-active', !isExpanded);
+        $panel.stop(true, true).slideToggle(180);
+    });
+
+    // Bulk Add submit
+    $('#caio_bulk_add_submit_btn').on('click', function() {
+        const ipsText     = $('#caio_bulk_ips_textarea').val().trim();
+        const defaultNote = $('#caio_bulk_default_note').val().trim();
+
+        if (!ipsText) {
+            showMessage(texts.empty_bulk_ips || 'Please paste at least one IP address, prefix, or CIDR range.', true);
+            return;
+        }
+
+        const $btn     = $(this);
+        const origText = $btn.text();
+        $btn.prop('disabled', true).text(texts.adding || 'Adding...');
+
+        $.post(ajax_url, {
+            action: 'chout_aio_block_ips_action',
+            type: 'bulk_add_ips',
+            nonce: nonce,
+            ips_text: ipsText,
+            default_note: defaultNote
+        }, function(res) {
+            $btn.prop('disabled', false).text(origText);
+            if (res.success) {
+                showMessage(res.data.message);
+                $('#caio_bulk_ips_textarea').val('');
+                setTimeout(() => location.reload(), 800);
+            } else {
+                showMessage((res.data && res.data.message) || texts.error, true);
+            }
+        }).fail(function() {
+            $btn.prop('disabled', false).text(origText);
+            showMessage(texts.error, true);
         });
     });
 
@@ -221,10 +435,11 @@ jQuery(document).ready(function($) {
     // Block History
     // =============================================
 
-    // Save Max History Records
+    // Save Max History Records & Log Throttle
     function saveMaxHistoryRecords() {
-        const rawVal = $('#caio_max_history_records').val().trim();
-        if (rawVal === '' || !/^\d+$/.test(rawVal)) {
+        const rawMax      = $('#caio_max_history_records').val().trim();
+        const rawThrottle = $('#caio_log_throttle_seconds').val().trim();
+        if (rawMax === '' || !/^\d+$/.test(rawMax) || rawThrottle === '' || !/^\d+$/.test(rawThrottle)) {
             showMessage(texts.invalid_max_history || 'Please enter a valid number (0 or greater).', true);
             return;
         }
@@ -236,11 +451,15 @@ jQuery(document).ready(function($) {
             action: 'chout_aio_block_ips_action',
             type: 'save_max_history',
             nonce: nonce,
-            max_records: rawVal
+            max_records: rawMax,
+            log_throttle: rawThrottle
         }, function(res) {
             $btn.prop('disabled', false);
             if (res.success) {
                 $('#caio_max_history_records').val(res.data.max_records);
+                if (typeof res.data.log_throttle !== 'undefined') {
+                    $('#caio_log_throttle_seconds').val(res.data.log_throttle);
+                }
                 showMessage(res.data.message);
                 refreshHistory();
             } else {
@@ -256,14 +475,14 @@ jQuery(document).ready(function($) {
         saveMaxHistoryRecords();
     });
 
-    $('#caio_max_history_records').on('keydown', function(e) {
+    $('#caio_max_history_records, #caio_log_throttle_seconds').on('keydown', function(e) {
         if (e.key === 'Enter') {
             e.preventDefault();
             saveMaxHistoryRecords();
         }
     });
 
-    // Custom stepper buttons (supports click, Shift+click = ±100, and press-and-hold)
+    // Custom stepper buttons (supports click, Shift+click, and press-and-hold)
     let stepperHoldTimeout  = null;
     let stepperHoldInterval = null;
 
@@ -274,26 +493,27 @@ jQuery(document).ready(function($) {
         stepperHoldInterval = null;
     }
 
-    function stepMaxHistoryInput(direction, shiftKey) {
-        const $input = $('#caio_max_history_records');
-        const current = parseInt($input.val(), 10);
-        const base    = isNaN(current) ? 0 : current;
-        const delta   = (shiftKey ? 100 : 1) * direction;
+    function stepNumberInput($input, direction, shiftKey) {
+        const current   = parseInt($input.val(), 10);
+        const base      = isNaN(current) ? 0 : current;
+        const shiftStep = parseInt($input.data('shift-step'), 10) || 100;
+        const delta     = (shiftKey ? shiftStep : 1) * direction;
         $input.val(Math.max(0, base + delta));
     }
 
     $('.caio-number-stepper').on('mousedown', '.caio-step-btn', function(e) {
         if (e.button !== 0) return;
         e.preventDefault();
+        const $input    = $(this).closest('.caio-number-stepper').find('input[type="number"]');
         const direction = $(this).hasClass('caio-step-up') ? 1 : -1;
         const useShift  = e.shiftKey;
 
-        stepMaxHistoryInput(direction, useShift);
+        stepNumberInput($input, direction, useShift);
         clearStepperHold();
 
         stepperHoldTimeout = setTimeout(function() {
             stepperHoldInterval = setInterval(function() {
-                stepMaxHistoryInput(direction, useShift);
+                stepNumberInput($input, direction, useShift);
             }, 65);
         }, 350);
     });
@@ -371,8 +591,8 @@ jQuery(document).ready(function($) {
             if (cmp === 0) {
                 const idxA = parseInt(a.getAttribute('data-index') || '0', 10);
                 const idxB = parseInt(b.getAttribute('data-index') || '0', 10);
-                // Smaller index means newer record in server array
-                cmp = idxB - idxA;
+                // Larger DB id means newer record
+                cmp = idxA - idxB;
             }
 
             return historySortAsc ? cmp : -cmp;
@@ -614,7 +834,9 @@ jQuery(document).ready(function($) {
                         const noHistoryText = escapeHtml(texts.no_history || 'No block history yet.');
                         $('#history-list').html(`<tr class="no-items"><td class="colspanchange" colspan="5">${noHistoryText}</td></tr>`);
                         $('#caio_clear_history_btn, #caio_history_bulk_delete_btn, #caio_history_footer').hide();
+                        $('#caio_tab_history_count').text('0').hide();
                     } else {
+                        $('#caio_tab_history_count').text(getHistoryDataRows().length).show();
                         applyHistoryFilters();
                     }
                 });
@@ -763,12 +985,11 @@ jQuery(document).ready(function($) {
     }
 
     const POLL_INTERVAL = 10000; // 10 seconds
-    let pollTimer = null;
 
     function schedulePoll() {
         pollTimer = setTimeout(function() {
-            // Skip entirely if tab is hidden (Page Visibility API)
-            if (document.visibilityState === 'hidden') {
+            // Skip polling if browser tab is hidden or user is not viewing the Block History tab
+            if (document.visibilityState === 'hidden' || activeTab !== 'block-history') {
                 schedulePoll();
                 return;
             }
@@ -777,7 +998,7 @@ jQuery(document).ready(function($) {
     }
 
     function refreshHistory() {
-        if (isUserInteractingWithHistory() || document.visibilityState === 'hidden') {
+        if (isUserInteractingWithHistory() || document.visibilityState === 'hidden' || activeTab !== 'block-history') {
             schedulePoll();
             return;
         }
@@ -804,11 +1025,13 @@ jQuery(document).ready(function($) {
                         const noHistoryText = escapeHtml(texts.no_history || 'No block history yet.');
                         $('#history-list').html(`<tr class="no-items"><td class="colspanchange" colspan="5">${noHistoryText}</td></tr>`);
                         $('#caio_clear_history_btn, #caio_history_bulk_delete_btn, #caio_history_footer').hide();
+                        $('#caio_tab_history_count').text('0').hide();
                         $('#cb-history-select-all').prop('checked', false);
                     } else {
-                        const rows = history.map((entry, i) => buildHistoryRow(i, entry));
+                        const rows = history.map((entry) => buildHistoryRow(entry.id || 0, entry));
                         $('#history-list').html(rows.join(''));
                         $('#caio_clear_history_btn').show();
+                        $('#caio_tab_history_count').text(count).show();
 
                         applyHistorySort();
                         applyHistoryFilters();

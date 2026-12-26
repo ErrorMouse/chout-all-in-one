@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Chout - All in One
  * Description:       A single control panel for enabling small website features only when you need them.
- * Version:           1.3.1
+ * Version:           1.3.2
  * Requires at least: 5.2
  * Requires PHP:      7.4
  * Author:            Chout
@@ -78,7 +78,7 @@ add_filter( 'plugin_row_meta', function( $links, $file ) use ( $chout_caio_updat
 
 if ( ! class_exists( 'Chout_AIO' ) ) {
 	final class Chout_AIO {
-		const VERSION         = '1.3.1';
+		const VERSION         = '1.3.2';
 		const OPTION_VERSION  = 'chout_aio_db_version';
 		const OPTION_FEATURES = 'chout_aio_features';
 		const MENU_SLUG       = 'chout-all-in-one';
@@ -124,6 +124,17 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 					}
 				}
 				
+				if ( version_compare( $db_version, '1.3.2', '<' ) && self::is_feature_enabled( 'block-ips' ) ) {
+					$block_ips_file = plugin_dir_path( __FILE__ ) . 'block-ips/block-ips.php';
+					if ( is_readable( $block_ips_file ) ) {
+						require_once $block_ips_file;
+						if ( class_exists( 'Chout_AIO_Block_IPs' ) ) {
+							Chout_AIO_Block_IPs::maybe_upgrade_history_table();
+							Chout_AIO_Block_IPs::update_blocklist_file();
+						}
+					}
+				}
+
 				update_option( self::OPTION_VERSION, self::VERSION );
 			}
 		}
@@ -157,7 +168,25 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 
 				update_option( self::OPTION_FEATURES, $defaults, false );
 			}
+		}
 
+		public static function deactivate() {
+			self::handle_block_ips_lifecycle( false );
+		}
+
+		private static function handle_block_ips_lifecycle( $enabled ) {
+			$file = plugin_dir_path( __FILE__ ) . 'block-ips/block-ips.php';
+			if ( is_readable( $file ) ) {
+				require_once $file;
+			}
+			if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
+				return;
+			}
+			if ( $enabled ) {
+				Chout_AIO_Block_IPs::on_enable();
+			} else {
+				Chout_AIO_Block_IPs::deactivate();
+			}
 		}
 
 		public static function features() {
@@ -684,6 +713,7 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 			}
 
 			update_option( self::OPTION_FEATURES, $current_options, false );
+			self::handle_block_ips_lifecycle( $status === 1 );
 			wp_send_json_success();
 		}
 
@@ -710,6 +740,9 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 			}
 
 			update_option( self::OPTION_FEATURES, $active );
+			if ( 'block-ips' === $feature ) {
+				self::handle_block_ips_lifecycle( (bool) $status );
+			}
 			wp_send_json_success();
 		}
 
@@ -730,6 +763,7 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 			}
 
 			update_option( self::OPTION_FEATURES, $status, false );
+			self::handle_block_ips_lifecycle( ! empty( $status['block-ips'] ) );
 			set_transient( self::settings_updated_transient_key(), 1, MINUTE_IN_SECONDS );
 
 			wp_safe_redirect( admin_url( 'admin.php?page=' . self::MENU_SLUG ) );
@@ -752,6 +786,7 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 }
 
 register_activation_hook( __FILE__, array( 'Chout_AIO', 'activate' ) );
+register_deactivation_hook( __FILE__, array( 'Chout_AIO', 'deactivate' ) );
 Chout_AIO::init();
 
 /* Donate */
