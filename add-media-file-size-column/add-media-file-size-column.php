@@ -22,13 +22,15 @@ if ( ! class_exists( 'Chout_AIO_Add_Media_File_Size_Column' ) ) {
 		}
 
 		public static function render_column( $column_name, $media_item ) {
-			if ( 'file_size' !== $column_name || ! wp_attachment_is_image( $media_item ) ) {
+			if ( 'file_size' !== $column_name ) {
 				return;
 			}
 			$file = get_attached_file( $media_item );
 			if ( $file && file_exists( $file ) ) {
-				$filesize = size_format( filesize( $file ), 2 );
-				echo esc_html( $filesize );
+				$file_bytes = filesize( $file );
+				if ( false !== $file_bytes ) {
+					echo esc_html( size_format( $file_bytes, 2 ) );
+				}
 			}
 		}
 	}

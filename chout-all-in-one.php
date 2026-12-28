@@ -2,7 +2,7 @@
 /**
  * Plugin Name:       Chout - All in One
  * Description:       A single control panel for enabling small website features only when you need them.
- * Version:           1.3.2
+ * Version:           1.3.3
  * Requires at least: 5.2
  * Requires PHP:      7.4
  * Author:            Chout
@@ -78,7 +78,7 @@ add_filter( 'plugin_row_meta', function( $links, $file ) use ( $chout_caio_updat
 
 if ( ! class_exists( 'Chout_AIO' ) ) {
 	final class Chout_AIO {
-		const VERSION         = '1.3.2';
+		const VERSION         = '1.3.3';
 		const OPTION_VERSION  = 'chout_aio_db_version';
 		const OPTION_FEATURES = 'chout_aio_features';
 		const MENU_SLUG       = 'chout-all-in-one';
@@ -119,18 +119,21 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 							$content = preg_replace( '/# BEGIN Chout_AIO_Block_IPs.*?# END Chout_AIO_Block_IPs\n?/s', '', $content );
 							// Clean up triple newlines caused by deletion
 							$content = preg_replace( "/\n{3,}/", "\n\n", $content );
-							file_put_contents( $htaccess_file, $content );
+							file_put_contents( $htaccess_file, $content, LOCK_EX );
 						}
 					}
 				}
 				
-				if ( version_compare( $db_version, '1.3.2', '<' ) && self::is_feature_enabled( 'block-ips' ) ) {
+				if ( version_compare( $db_version, '1.3.3', '<' ) && self::is_feature_enabled( 'block-ips' ) ) {
 					$block_ips_file = plugin_dir_path( __FILE__ ) . 'block-ips/block-ips.php';
 					if ( is_readable( $block_ips_file ) ) {
 						require_once $block_ips_file;
 						if ( class_exists( 'Chout_AIO_Block_IPs' ) ) {
 							Chout_AIO_Block_IPs::maybe_upgrade_history_table();
 							Chout_AIO_Block_IPs::update_blocklist_file();
+							if ( Chout_AIO_Block_IPs::is_mu_plugin_installed() ) {
+								Chout_AIO_Block_IPs::install_mu_plugin();
+							}
 						}
 					}
 				}
@@ -191,18 +194,6 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 
 		public static function features() {
 			return array(
-				'admin-style'                			=> array(
-					'name'        => 'Admin Style',
-					'description' => __( 'Refine the admin and editing interfaces to make content easier to read and manage.', 'chout-all-in-one' ),
-					'file'        => 'admin-style/admin-style.php',
-					'class'       => 'Chout_AIO_Admin_Style',
-				),
-				'add-signature-to-rss'           		=> array(
-					'name'        => 'Add Signature to RSS',
-					'description' => __( 'Add a source identifier to content distributed via RSS.', 'chout-all-in-one' ),
-					'file'        => 'add-signature-to-rss/add-signature-to-rss.php',
-					'class'       => 'Chout_AIO_Add_Signature_To_RSS',
-				),
 				'add-featured-image-column'               => array(
 					'name'        => 'Add Featured Image Column',
 					'description' => __( 'Display the featured image thumbnail in the post list.', 'chout-all-in-one' ),
@@ -215,11 +206,17 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 					'file'        => 'add-media-file-size-column/add-media-file-size-column.php',
 					'class'       => 'Chout_AIO_Add_Media_File_Size_Column',
 				),
-				'add-signature-to-rss'           		=> array(
+				'add-signature-to-rss'                    => array(
 					'name'        => 'Add Signature to RSS',
 					'description' => __( 'Add a source identifier to content distributed via RSS.', 'chout-all-in-one' ),
 					'file'        => 'add-signature-to-rss/add-signature-to-rss.php',
 					'class'       => 'Chout_AIO_Add_Signature_To_RSS',
+				),
+				'admin-style'                             => array(
+					'name'        => 'Admin Style',
+					'description' => __( 'Refine the admin and editing interfaces to make content easier to read and manage.', 'chout-all-in-one' ),
+					'file'        => 'admin-style/admin-style.php',
+					'class'       => 'Chout_AIO_Admin_Style',
 				),
 				'allow-svg-files-upload'                  => array(
 					'name'        => 'Allow SVG Files Upload',
@@ -227,7 +224,7 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 					'file'        => 'allow-svg-files-upload/allow-svg-files-upload.php',
 					'class'       => 'Chout_AIO_Allow_SVG_Upload',
 				),
-				'block-ips'                           	=> array(
+				'block-ips'                               => array(
 					'name'            => 'Block IPs',
 					'description'     => __( 'Block specific IP addresses from accessing the website, with support for AIO community blocklist.', 'chout-all-in-one' ),
 					'file'            => 'block-ips/block-ips.php',
@@ -236,7 +233,7 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 					'menu_slug'       => 'chout-aio-block-ips',
 					'config_callback' => array( 'Chout_AIO_Block_IPs', 'settings_page' ),
 				),
-				'block-wpadmin-area-from-non-admin'		=> array(
+				'block-wpadmin-area-from-non-admin'       => array(
 					'name'        => 'Block WP-Admin Area from Non-Administrators',
 					'description' => __( 'Keep the admin area limited to users with website management privileges.', 'chout-all-in-one' ),
 					'file'        => 'block-wpadmin-area-from-non-admin/block-wpadmin-area-from-non-admin.php',
@@ -260,7 +257,7 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 					'file'        => 'disable-jquery-migrate/disable-jquery-migrate.php',
 					'class'       => 'Chout_AIO_Disable_jQuery_Migrate',
 				),
-				'disable-search-redirect-to-home'		=> array(
+				'disable-search-redirect-to-home'         => array(
 					'name'        => 'Disable Search & Redirect to Home',
 					'description' => __( 'Disable site search and redirect visitors to the homepage when they attempt a search.', 'chout-all-in-one' ),
 					'file'        => 'disable-search-redirect-to-home/disable-search-redirect-to-home.php',
@@ -272,19 +269,19 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 					'file'        => 'disable-xml-rpc/disable-xml-rpc.php',
 					'class'       => 'Chout_AIO_Disable_XML_RPC',
 				),
-				'display-dashicons'                		=> array(
+				'display-dashicons'                       => array(
 					'name'        => 'Display Dashicons',
 					'description' => __( 'Make WordPress dashicons available on the public-facing site.', 'chout-all-in-one' ),
 					'file'        => 'display-dashicons/display-dashicons.php',
 					'class'       => 'Chout_AIO_Display_Dashicons',
 				),
-				'keywords-everywhere'           		=> array(
+				'keywords-everywhere'                     => array(
 					'name'        => 'Keywords Everywhere',
 					'description' => __( 'Add subtle keyword signals to content.', 'chout-all-in-one' ),
 					'file'        => 'keywords-everywhere/keywords-everywhere.php',
 					'class'       => 'Chout_AIO_Keywords_Everywhere',
 				),
-				'redirects-to-the-homepage-upon-logout'	=> array(
+				'redirects-to-the-homepage-upon-logout'   => array(
 					'name'        => 'Redirect to Homepage Upon Logout',
 					'description' => __( 'Send users back to the homepage after they log out instead of the login screen.', 'chout-all-in-one' ),
 					'file'        => 'redirects-to-the-homepage-upon-logout/redirects-to-the-homepage-upon-logout.php',
@@ -296,7 +293,7 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 					'file'        => 'remove-wp-logo-from-admin-bar/remove-wp-logo-from-admin-bar.php',
 					'class'       => 'Chout_AIO_Remove_WP_Logo_From_Admin_Bar',
 				),
-				'scroll-add-action'            			=> array(
+				'scroll-add-action'                       => array(
 					'name'            => 'Scroll Add action',
 					'description'     => __( 'Create a state-change effect for content as visitors scroll.', 'chout-all-in-one' ),
 					'file'            => 'scroll-add-action/scroll-add-action.php',
@@ -314,17 +311,11 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 					'menu_slug'       => 'chout-aio-scroll-progress-bar',
 					'config_callback' => array( 'Chout_AIO_Scroll_Progress_Bar', 'settings_page' ),
 				),
-				'slick-custom'                        	=> array(
+				'slick-custom'                            => array(
 					'name'        => 'Slick Custom',
 					'description' => __( 'Add support for displaying content in slideshow format on the website.', 'chout-all-in-one' ),
 					'file'        => 'slick-custom/slick-custom.php',
 					'class'       => 'Chout_AIO_Slick_Custom',
-				),
-				'smooth-scrolling-for-anchor-links'       => array(
-					'name'        => 'Smooth Scrolling for Anchor Links',
-					'description' => __( 'Enable smooth animated scrolling when users click on anchor links. Prevent #id from being added to the URL address bar.', 'chout-all-in-one' ),
-					'file'        => 'smooth-scrolling-for-anchor-links/smooth-scrolling-for-anchor-links.php',
-					'class'       => 'Chout_AIO_Smooth_Scrolling',
 				),
 				'smooth-scroll-by-lenis'                  => array(
 					'name'        => 'Smooth Scroll by Lenis',
@@ -332,25 +323,23 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 					'file'        => 'smooth-scroll-by-lenis/smooth-scroll-by-lenis.php',
 					'class'       => 'Chout_AIO_Smooth_Scroll_Lenis',
 				),
-				'snow-effect'                     		=> array(
+				'smooth-scrolling-for-anchor-links'       => array(
+					'name'        => 'Smooth Scrolling for Anchor Links',
+					'description' => __( 'Enable smooth animated scrolling when users click on anchor links. Prevent #id from being added to the URL address bar.', 'chout-all-in-one' ),
+					'file'        => 'smooth-scrolling-for-anchor-links/smooth-scrolling-for-anchor-links.php',
+					'class'       => 'Chout_AIO_Smooth_Scrolling',
+				),
+				'snow-effect'                             => array(
 					'name'        => 'Snow Effect',
 					'description' => __( 'Add a gentle snowfall effect to your website for seasonal decoration.', 'chout-all-in-one' ),
 					'file'        => 'snow-effect/snow-effect.php',
 					'class'       => 'Chout_AIO_Snow_Effect',
-				)
+				),
 			);
 		}
 
-				public static function feature_files() {
+		public static function feature_files() {
 			return array(
-				'admin-style' => array(
-					'file'  => 'admin-style/admin-style.php',
-					'class' => 'Chout_AIO_Admin_Style',
-				),
-				'add-signature-to-rss' => array(
-					'file'  => 'add-signature-to-rss/add-signature-to-rss.php',
-					'class' => 'Chout_AIO_Add_Signature_To_RSS',
-				),
 				'add-featured-image-column' => array(
 					'file'  => 'add-featured-image-column/add-featured-image-column.php',
 					'class' => 'Chout_AIO_Add_Featured_Image_Column',
@@ -359,15 +348,23 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 					'file'  => 'add-media-file-size-column/add-media-file-size-column.php',
 					'class' => 'Chout_AIO_Add_Media_File_Size_Column',
 				),
+				'add-signature-to-rss' => array(
+					'file'  => 'add-signature-to-rss/add-signature-to-rss.php',
+					'class' => 'Chout_AIO_Add_Signature_To_RSS',
+				),
+				'admin-style' => array(
+					'file'  => 'admin-style/admin-style.php',
+					'class' => 'Chout_AIO_Admin_Style',
+				),
 				'allow-svg-files-upload' => array(
 					'file'  => 'allow-svg-files-upload/allow-svg-files-upload.php',
 					'class' => 'Chout_AIO_Allow_SVG_Upload',
 				),
 				'block-ips' => array(
-					'file'  => 'block-ips/block-ips.php',
-					'class' => 'Chout_AIO_Block_IPs',
-					'configurable'    => true,
-					'menu_slug'       => 'chout-aio-block-ips',
+					'file'         => 'block-ips/block-ips.php',
+					'class'        => 'Chout_AIO_Block_IPs',
+					'configurable' => true,
+					'menu_slug'    => 'chout-aio-block-ips',
 				),
 				'block-wpadmin-area-from-non-admin' => array(
 					'file'  => 'block-wpadmin-area-from-non-admin/block-wpadmin-area-from-non-admin.php',
@@ -410,46 +407,38 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 					'class' => 'Chout_AIO_Remove_WP_Logo_From_Admin_Bar',
 				),
 				'scroll-add-action' => array(
-					'file'  => 'scroll-add-action/scroll-add-action.php',
-					'class' => 'Chout_AIO_Scroll_Add_Action',
-					'configurable'    => true,
-					'menu_slug'       => 'chout-aio-scroll-add-action',
+					'file'         => 'scroll-add-action/scroll-add-action.php',
+					'class'        => 'Chout_AIO_Scroll_Add_Action',
+					'configurable' => true,
+					'menu_slug'    => 'chout-aio-scroll-add-action',
 				),
 				'scroll-progress-bar' => array(
-					'file'  => 'scroll-progress-bar/scroll-progress-bar.php',
-					'class' => 'Chout_AIO_Scroll_Progress_Bar',
-					'configurable'    => true,
-					'menu_slug'       => 'chout-aio-scroll-progress-bar',
+					'file'         => 'scroll-progress-bar/scroll-progress-bar.php',
+					'class'        => 'Chout_AIO_Scroll_Progress_Bar',
+					'configurable' => true,
+					'menu_slug'    => 'chout-aio-scroll-progress-bar',
 				),
 				'slick-custom' => array(
 					'file'  => 'slick-custom/slick-custom.php',
 					'class' => 'Chout_AIO_Slick_Custom',
 				),
+				'smooth-scroll-by-lenis' => array(
+					'file'  => 'smooth-scroll-by-lenis/smooth-scroll-by-lenis.php',
+					'class' => 'Chout_AIO_Smooth_Scroll_Lenis',
+				),
 				'smooth-scrolling-for-anchor-links' => array(
 					'file'  => 'smooth-scrolling-for-anchor-links/smooth-scrolling-for-anchor-links.php',
 					'class' => 'Chout_AIO_Smooth_Scrolling',
 				),
-				'smooth-scroll-by-lenis' => array(
-					'file'  => 'smooth-scroll-by-lenis/smooth-scroll-by-lenis.php',
-					'class' => 'Chout_AIO_Smooth_Scroll_Lenis',
+				'snow-effect' => array(
+					'file'  => 'snow-effect/snow-effect.php',
+					'class' => 'Chout_AIO_Snow_Effect',
 				),
 			);
 		}
 
 		private static function feature_slugs() {
-			return array(
-				'keywords-everywhere',
-				'scroll-add-action',
-				'admin-style',
-				'block-wpadmin-area-from-non-admin',
-				'disable-search-redirect-to-home',
-				'display-dashicons',
-				'snow-effect',
-				'add-signature-to-rss',
-				'redirects-to-the-homepage-upon-logout',
-				'slick-custom',
-				'block-ips',
-			);
+			return array_keys( self::feature_files() );
 		}
 
 		public static function get_feature_status() {
@@ -560,52 +549,54 @@ if ( ! class_exists( 'Chout_AIO' ) ) {
 							<?php chout_caio_donate_link_html(); ?>
 						</span>
 					</div>
-					
-					<h2><?php esc_html_e( 'Features', 'chout-all-in-one' ); ?></h2>
-					<hr class="hr-h2">
 
-					<div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 30px;">
-						<span style="font-weight: bold; color: var(--color-text-1);"><?php esc_html_e( 'Toggle All', 'chout-all-in-one' ); ?></span>
-						<label class="caio-switch" title="<?php esc_attr_e( 'Toggle all features', 'chout-all-in-one' ); ?>" style="margin: 0;">
-							<input type="checkbox" id="caio-toggle-all">
-							<span class="caio-slider"></span>
-						</label>
-					</div>
+					<hr class="hr-75">
 
-					<input type="hidden" id="chout_aio_toggle_nonce" value="<?php echo esc_attr( wp_create_nonce( 'chout_aio_toggle_feature' ) ); ?>">
+					<div class="caio-card">
+						<h2><?php esc_html_e( 'Features', 'chout-all-in-one' ); ?></h2>
+						<div style="display: flex; align-items: center; justify-content: center; gap: 10px; margin-bottom: 30px;">
+							<span style="font-weight: bold; color: var(--color-text-1);"><?php esc_html_e( 'Toggle All', 'chout-all-in-one' ); ?></span>
+							<label class="caio-switch" title="<?php esc_attr_e( 'Toggle all features', 'chout-all-in-one' ); ?>" style="margin: 0;">
+								<input type="checkbox" id="caio-toggle-all">
+								<span class="caio-slider"></span>
+							</label>
+						</div>
 
-					<div class="caio-features-flex">
-						<?php foreach ( $features as $slug => $feature ) : 
-							$is_active = ! empty( $status[ $slug ] );
-							$has_settings = ! empty( $feature['configurable'] ) && ! empty( $feature['menu_slug'] );
-							?>
-							<div class="caio-feature-card" id="card-<?php echo esc_attr( $slug ); ?>">
-								<h3><?php echo esc_html( $feature['name'] ); ?></h3>
-								<p class="description"><?php echo esc_html( $feature['description'] ); ?></p>
-								
-								<?php if ( ! empty( $feature['demo_url'] ) ) : ?>
-									<div>
-										<a class="caio-demo-link" href="<?php echo esc_url( $feature['demo_url'] ); ?>" target="_blank" style="font-size: 13px; text-decoration: none; color: #2271b1; display: inline-flex; align-items: center; gap: 4px;">
-											<?php esc_html_e( 'View Demo', 'chout-all-in-one' ); ?> 
-											<span class="dashicons dashicons-external" style="font-size: 14px; width: 14px; height: 14px;"></span>
-										</a>
-									</div>
-								<?php endif; ?>
+						<input type="hidden" id="chout_aio_toggle_nonce" value="<?php echo esc_attr( wp_create_nonce( 'chout_aio_toggle_feature' ) ); ?>">
 
-								<div class="caio-feature-actions">
-									<label class="caio-switch" title="<?php esc_attr_e( 'Toggle feature', 'chout-all-in-one' ); ?>">
-										<input type="checkbox" class="caio-feature-toggle" value="<?php echo esc_attr( $slug ); ?>" <?php checked( $is_active ); ?>>
-										<span class="caio-slider"></span>
-									</label>
-
-									<?php if ( $has_settings ) : ?>
-										<a class="button button-secondary caio-settings-btn" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $feature['menu_slug'] ) ); ?>" style="<?php echo $is_active ? '' : 'display:none;'; ?>">
-											<?php esc_html_e( 'Settings', 'chout-all-in-one' ); ?>
-										</a>
+						<div class="caio-features-flex">
+							<?php foreach ( $features as $slug => $feature ) : 
+								$is_active = ! empty( $status[ $slug ] );
+								$has_settings = ! empty( $feature['configurable'] ) && ! empty( $feature['menu_slug'] );
+								?>
+								<div class="caio-feature-card" id="card-<?php echo esc_attr( $slug ); ?>">
+									<h3><?php echo esc_html( $feature['name'] ); ?></h3>
+									<p class="description"><?php echo esc_html( $feature['description'] ); ?></p>
+									
+									<?php if ( ! empty( $feature['demo_url'] ) ) : ?>
+										<div>
+											<a class="caio-demo-link" href="<?php echo esc_url( $feature['demo_url'] ); ?>" target="_blank" style="font-size: 13px; text-decoration: none; color: #2271b1; display: inline-flex; align-items: center; gap: 4px;">
+												<?php esc_html_e( 'View Demo', 'chout-all-in-one' ); ?> 
+												<span class="dashicons dashicons-external" style="font-size: 14px; width: 14px; height: 14px;"></span>
+											</a>
+										</div>
 									<?php endif; ?>
+
+									<div class="caio-feature-actions">
+										<label class="caio-switch" title="<?php esc_attr_e( 'Toggle feature', 'chout-all-in-one' ); ?>">
+											<input type="checkbox" class="caio-feature-toggle" value="<?php echo esc_attr( $slug ); ?>" <?php checked( $is_active ); ?>>
+											<span class="caio-slider"></span>
+										</label>
+
+										<?php if ( $has_settings ) : ?>
+											<a class="button button-secondary caio-settings-btn" href="<?php echo esc_url( admin_url( 'admin.php?page=' . $feature['menu_slug'] ) ); ?>" style="<?php echo $is_active ? '' : 'display:none;'; ?>">
+												<?php esc_html_e( 'Settings', 'chout-all-in-one' ); ?>
+											</a>
+										<?php endif; ?>
+									</div>
 								</div>
-							</div>
-						<?php endforeach; ?>
+							<?php endforeach; ?>
+						</div>
 					</div>
 				</div>
 			</div>

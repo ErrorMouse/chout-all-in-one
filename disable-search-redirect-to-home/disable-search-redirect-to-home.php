@@ -14,7 +14,14 @@ if ( ! class_exists( 'Chout_AIO_Disable_Search' ) ) {
 		}
 
 		public static function disable_search( $query, $redirect_to_home = true ) {
-			if ( ! $query instanceof WP_Query || ! $query->is_search() || is_admin() ) {
+			if (
+				! $query instanceof WP_Query
+				|| ! $query->is_main_query()
+				|| ! $query->is_search()
+				|| is_admin()
+				|| ( defined( 'REST_REQUEST' ) && REST_REQUEST )
+				|| wp_doing_ajax()
+			) {
 				return;
 			}
 

@@ -22,6 +22,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 		const MAX_HISTORY_RECORDS      = 1000;
 		const LOG_THROTTLE_SECONDS     = 3;
 		const BLOCKLIST_FORMAT_VERSION = 2;
+		const STORAGE_DIR_NAME         = 'chout-aio-security';
 		const MU_PLUGIN_FILENAME       = 'chout-aio-block-ips-early.php';
 
 		/**
@@ -97,9 +98,25 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 			}
 		}
 
-		public static function get_blocklist_file_path() {
+		public static function get_storage_dir_path() {
+			$upload_dir = wp_upload_dir();
+			return trailingslashit( $upload_dir['basedir'] ) . self::STORAGE_DIR_NAME;
+		}
+
+		public static function get_legacy_blocklist_file_path() {
 			$upload_dir = wp_upload_dir();
 			return trailingslashit( $upload_dir['basedir'] ) . 'chout-aio-blocked-ips.php';
+		}
+
+		public static function get_blocklist_file_path() {
+			global $wpdb;
+			$prefix = ( isset( $wpdb ) && isset( $wpdb->prefix ) ) ? (string) $wpdb->prefix : 'wp_';
+			$secret = ( defined( 'AUTH_KEY' ) ? AUTH_KEY : '' )
+				. '|' . ( defined( 'SECURE_AUTH_KEY' ) ? SECURE_AUTH_KEY : '' )
+				. '|' . ABSPATH
+				. '|' . $prefix;
+			$suffix = substr( hash( 'sha256', $secret ), 0, 16 );
+			return trailingslashit( self::get_storage_dir_path() ) . 'blocked-ips-' . $suffix . '.php';
 		}
 
 		public static function get_mu_plugin_file_path() {
@@ -236,10 +253,14 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 			return $exists;
 		}
 
-		public static function prune_history_table() {
+		public static function prune_history_table( $max_records = null ) {
 			global $wpdb;
 
-			$max_records = self::get_max_history_records();
+			if ( null === $max_records ) {
+				$max_records = self::get_max_history_records();
+			} else {
+				$max_records = intval( $max_records );
+			}
 			if ( $max_records <= 0 || ! self::history_table_exists() ) {
 				return;
 			}
@@ -323,6 +344,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 					self::setup_cron_schedules();
 					if ( $use_aio ) {
 						self::fetch_aio_ips( true );
+						self::maybe_protect_current_admin_ip();
 					}
 					self::update_blocklist_file();
 					wp_send_json_success(
@@ -344,6 +366,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 						wp_send_json_error( array( 'message' => $result->get_error_message() ) );
 					}
 
+					self::maybe_protect_current_admin_ip();
 					self::update_blocklist_file();
 					$last_sync = get_option( self::OPTION_LAST_SYNC, '' );
 
@@ -370,7 +393,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 						update_option( self::OPTION_EARLY_MU_PLUGIN, true, false );
 						wp_send_json_success(
 							array(
-								'message' => __( 'Early Blocking (MU-Plugin) enabled.', 'chout-all-in-one' ),
+								'message' => __( 'Early Blocking enabled.', 'chout-all-in-one' ),
 								'enabled' => true,
 							)
 						);
@@ -379,7 +402,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 						update_option( self::OPTION_EARLY_MU_PLUGIN, false, false );
 						wp_send_json_success(
 							array(
-								'message' => __( 'Early Blocking (MU-Plugin) disabled.', 'chout-all-in-one' ),
+								'message' => __( 'Early Blocking disabled.', 'chout-all-in-one' ),
 								'enabled' => false,
 							)
 						);
@@ -578,21 +601,25 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 					break;
 
 				case 'upload_csv':
-					if ( empty( $_FILES['csv_file'] ) || ! isset( $_FILES['csv_file']['error'] ) || $_FILES['csv_file']['error'] !== UPLOAD_ERR_OK ) {
+					if (
+						empty( $_FILES['csv_file'] )
+						|| ! isset( $_FILES['csv_file']['error'], $_FILES['csv_file']['tmp_name'] )
+						|| UPLOAD_ERR_OK !== $_FILES['csv_file']['error']
+					) {
 						wp_send_json_error( array( 'message' => __( 'File upload failed.', 'chout-all-in-one' ) ) );
 					}
 
-					$file_tmp = isset( $_FILES['csv_file']['tmp_name'] ) ? sanitize_text_field( wp_unslash( $_FILES['csv_file']['tmp_name'] ) ) : '';
+					// Do not call wp_unslash() on tmp_name: WordPress does not slash $_FILES,
+					// and wp_unslash() strips directory backslashes on Windows servers.
+					// phpcs:ignore WordPress.Security.ValidatedSanitizedInput.InputNotSanitized, WordPress.Security.ValidatedSanitizedInput.MissingUnslash
+					$file_tmp = (string) $_FILES['csv_file']['tmp_name'];
 
-					require_once ABSPATH . 'wp-admin/includes/file.php';
-					WP_Filesystem();
-					global $wp_filesystem;
-
-					if ( empty( $file_tmp ) || ! $wp_filesystem->exists( $file_tmp ) ) {
+					if ( '' === $file_tmp || ! is_uploaded_file( $file_tmp ) || ! is_readable( $file_tmp ) ) {
 						wp_send_json_error( array( 'message' => __( 'File upload failed.', 'chout-all-in-one' ) ) );
 					}
 
-					$content = $wp_filesystem->get_contents( $file_tmp );
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
+					$content = file_get_contents( $file_tmp );
 					if ( false === $content ) {
 						wp_send_json_error( array( 'message' => __( 'Could not read file.', 'chout-all-in-one' ) ) );
 					}
@@ -614,7 +641,8 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 						$ip = trim( $data[0] );
 
 						// Skip header row
-						if ( strtolower( $ip ) === 'ip' || strtolower( $ip ) === 'ip address' ) {
+						$ip_lower = strtolower( $ip );
+						if ( 'ip' === $ip_lower || 'ip address' === $ip_lower || 'blocked ip' === $ip_lower ) {
 							continue;
 						}
 
@@ -682,8 +710,9 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 					}
 
 					if ( $max_records > 0 ) {
-						self::prune_history_table();
+						self::prune_history_table( $max_records );
 					}
+					self::update_blocklist_file();
 
 					wp_send_json_success(
 						array(
@@ -809,17 +838,23 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 			return $seconds >= 0 ? $seconds : self::LOG_THROTTLE_SECONDS;
 		}
 
-		public static function log_blocked_ip( $ip ) {
+		public static function log_blocked_ip( $ip, $compiled_meta = array() ) {
 			global $wpdb;
 
-			if ( ! self::history_table_exists() ) {
+			$has_compiled_meta = is_array( $compiled_meta ) && ! empty( $compiled_meta );
+			$table_ready       = $has_compiled_meta && ! empty( $compiled_meta['history_db_ready'] );
+
+			if ( ! $table_ready && ! self::history_table_exists() ) {
 				self::create_history_table();
 			}
 
-			$table_name = self::get_history_table_name();
-			$now_mysql  = current_time( 'mysql' );
-			$now_ts     = strtotime( $now_mysql );
-			$throttle   = intval( apply_filters( 'chout_aio_block_log_throttle_seconds', self::get_log_throttle_seconds() ) );
+			$table_name   = self::get_history_table_name();
+			$now_mysql    = current_time( 'mysql' );
+			$now_ts       = strtotime( $now_mysql );
+			$raw_throttle = ( $has_compiled_meta && isset( $compiled_meta['log_throttle'] ) )
+				? intval( $compiled_meta['log_throttle'] )
+				: self::get_log_throttle_seconds();
+			$throttle     = intval( apply_filters( 'chout_aio_block_log_throttle_seconds', $raw_throttle ) );
 
 			// Throttle duplicate log writes from the same IP within the cooldown window (default 3s).
 			if ( $throttle > 0 && false !== $now_ts ) {
@@ -834,18 +869,26 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 			$request_uri = isset( $_SERVER['REQUEST_URI'] ) ? substr( sanitize_text_field( wp_unslash( $_SERVER['REQUEST_URI'] ) ), 0, 2048 ) : '';
 			$user_agent  = isset( $_SERVER['HTTP_USER_AGENT'] ) ? substr( sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ), 0, 1024 ) : '';
 
-			$wpdb->insert( // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
-				$table_name,
-				array(
-					'ip'         => substr( $ip, 0, 45 ),
-					'blocked_at' => $now_mysql,
-					'url'        => $request_uri,
-					'user_agent' => $user_agent,
-				),
-				array( '%s', '%s', '%s', '%s' )
+			$row_data = array(
+				'ip'         => substr( $ip, 0, 45 ),
+				'blocked_at' => $now_mysql,
+				'url'        => $request_uri,
+				'user_agent' => $user_agent,
 			);
 
-			self::prune_history_table();
+			$inserted = $wpdb->insert( $table_name, $row_data, array( '%s', '%s', '%s', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			if ( false === $inserted ) {
+				self::create_history_table();
+				$wpdb->insert( $table_name, $row_data, array( '%s', '%s', '%s', '%s' ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery
+			}
+
+			// Prune probabilistically (~1 in 50 inserts) during live traffic to avoid heavy OFFSET queries under DDoS.
+			$max_records = ( $has_compiled_meta && isset( $compiled_meta['max_history'] ) )
+				? intval( $compiled_meta['max_history'] )
+				: self::get_max_history_records();
+			if ( $max_records > 0 && 1 === mt_rand( 1, 50 ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.rand_mt_rand
+				self::prune_history_table( $max_records );
+			}
 		}
 
 		public static function fetch_aio_ips( $force = false, $return_wp_error = false ) {
@@ -1409,6 +1452,73 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 			return false;
 		}
 
+		/**
+		 * Auto-whitelist the current admin IP if enabling/syncing AIO Blocklist would otherwise block them.
+		 *
+		 * @return bool True if the current IP was added to the whitelist.
+		 */
+		private static function maybe_protect_current_admin_ip() {
+			$current_ip = self::get_client_ip();
+			if ( '' === $current_ip ) {
+				return false;
+			}
+
+			if ( in_array( $current_ip, self::get_runtime_protected_ips(), true ) ) {
+				return false;
+			}
+
+			$whitelisted = self::get_whitelisted_ips();
+			foreach ( $whitelisted as $wl_rule ) {
+				if ( self::ip_matches_rule( $current_ip, $wl_rule ) ) {
+					return false;
+				}
+			}
+
+			$blocked_rules = self::get_all_blocked_ips();
+			foreach ( $blocked_rules as $block_rule ) {
+				if ( self::ip_matches_rule( $current_ip, $block_rule ) ) {
+					$whitelisted[] = $current_ip;
+					$whitelisted   = array_values( array_unique( $whitelisted ) );
+					update_option( self::OPTION_WHITELIST_IPS, $whitelisted, false );
+					return true;
+				}
+			}
+
+			return false;
+		}
+
+		/**
+		 * Verify whether Early Blocking MU-Plugin should run for the current site request.
+		 *
+		 * @return bool
+		 */
+		public static function is_early_blocking_active() {
+			if ( ! get_option( self::OPTION_EARLY_MU_PLUGIN, false ) ) {
+				return false;
+			}
+
+			$features = get_option( 'chout_aio_features', array() );
+			if ( ! is_array( $features ) || empty( $features['block-ips'] ) ) {
+				return false;
+			}
+
+			$main_plugin_file = dirname( __DIR__ ) . '/chout-all-in-one.php';
+			$plugin_basename  = function_exists( 'plugin_basename' ) ? plugin_basename( $main_plugin_file ) : 'chout-all-in-one/chout-all-in-one.php';
+			$active_plugins   = (array) get_option( 'active_plugins', array() );
+			if ( in_array( $plugin_basename, $active_plugins, true ) ) {
+				return true;
+			}
+
+			if ( function_exists( 'is_multisite' ) && is_multisite() ) {
+				$network_plugins = (array) get_site_option( 'active_sitewide_plugins', array() );
+				if ( isset( $network_plugins[ $plugin_basename ] ) ) {
+					return true;
+				}
+			}
+
+			return false;
+		}
+
 		public static function check_and_block_ip() {
 			// Skip if already checked earlier by the MU-Plugin drop-in.
 			if ( defined( 'CHOUT_AIO_IP_CHECKED' ) ) {
@@ -1480,7 +1590,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 			define( 'CHOUT_AIO_IP_CHECKED', true );
 
 			if ( $is_blocked ) {
-				self::log_blocked_ip( $user_ip );
+				self::log_blocked_ip( $user_ip, $data );
 				self::send_blocked_response();
 			}
 		}
@@ -1587,7 +1697,41 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 			return true;
 		}
 
+		private static function ensure_protected_storage_dir() {
+			$dir = self::get_storage_dir_path();
+			if ( ! is_dir( $dir ) && function_exists( 'wp_mkdir_p' ) ) {
+				wp_mkdir_p( $dir );
+			}
+
+			if ( is_dir( $dir ) ) {
+				$index_file = trailingslashit( $dir ) . 'index.php';
+				if ( ! file_exists( $index_file ) ) {
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+					@file_put_contents( $index_file, "<?php\n// Silence is golden.\n", LOCK_EX );
+				}
+
+				$htaccess_file = trailingslashit( $dir ) . '.htaccess';
+				if ( ! file_exists( $htaccess_file ) ) {
+					$rules = "<IfModule mod_authz_core.c>\n\tRequire all denied\n</IfModule>\n<IfModule !mod_authz_core.c>\n\tOrder deny,allow\n\tDeny from all\n</IfModule>\n";
+					// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+					@file_put_contents( $htaccess_file, $rules, LOCK_EX );
+				}
+			}
+
+			// Clean up legacy predictable file path in uploads root if present.
+			$legacy_path = self::get_legacy_blocklist_file_path();
+			if ( file_exists( $legacy_path ) ) {
+				// phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink
+				@unlink( $legacy_path );
+				if ( function_exists( 'opcache_invalidate' ) ) {
+					@opcache_invalidate( $legacy_path, true );
+				}
+			}
+		}
+
 		public static function update_blocklist_file() {
+			self::ensure_protected_storage_dir();
+
 			$file_path      = self::get_blocklist_file_path();
 			$blocked_rules  = self::get_all_blocked_ips();
 			$wl_rules       = array_merge( self::get_runtime_protected_ips(), self::get_whitelisted_ips() );
@@ -1595,11 +1739,14 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 			$compiled_wl    = self::compile_rule_list( $wl_rules );
 
 			$export_data = array(
-				'version'   => self::BLOCKLIST_FORMAT_VERSION,
-				'whitelist' => $compiled_wl,
-				'exact'     => $compiled_block['exact'],
-				'cidrs_v4'  => $compiled_block['cidrs_v4'],
-				'cidrs_v6'  => $compiled_block['cidrs_v6'],
+				'version'          => self::BLOCKLIST_FORMAT_VERSION,
+				'whitelist'        => $compiled_wl,
+				'exact'            => $compiled_block['exact'],
+				'cidrs_v4'         => $compiled_block['cidrs_v4'],
+				'cidrs_v6'         => $compiled_block['cidrs_v6'],
+				'max_history'      => self::get_max_history_records(),
+				'log_throttle'     => self::get_log_throttle_seconds(),
+				'history_db_ready' => self::history_table_exists(),
 			);
 
 			$file_content  = "<?php\n";
@@ -1643,7 +1790,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 				. "\$chout_aio_block_ips_file = " . var_export( $block_ips_file, true ) . ";\n" // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_var_export
 				. "if ( is_readable( \$chout_aio_block_ips_file ) ) {\n"
 				. "\trequire_once \$chout_aio_block_ips_file;\n"
-				. "\tif ( class_exists( 'Chout_AIO_Block_IPs' ) ) {\n"
+				. "\tif ( class_exists( 'Chout_AIO_Block_IPs' ) && Chout_AIO_Block_IPs::is_early_blocking_active() ) {\n"
 				. "\t\tChout_AIO_Block_IPs::check_and_block_ip();\n"
 				. "\t}\n"
 				. "}\n";
@@ -1730,7 +1877,6 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 					<!-- AIO Blocklist & Protection Mode -->
 					<div class="caio-card">
 						<h2>AIO Blocklist</h2>
-						<hr class="hr-h2">
 
 						<p><?php esc_html_e( 'Use the community-provided blacklist to block known malicious IPs automatically (auto-syncs every 6 hours).', 'chout-all-in-one' ); ?></p>
 
@@ -1771,7 +1917,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 					<!-- Whitelist IPs (Self-Lockout Protection) -->
 					<div class="caio-card">
 						<h2><?php esc_html_e( 'Whitelist IPs', 'chout-all-in-one' ); ?></h2>
-						<hr class="hr-h2">
+						
 
 						<p><?php esc_html_e( 'IPs, prefixes, or CIDR ranges listed here will never be blocked (overrides both AIO Blocklist and Custom Blocklist).', 'chout-all-in-one' ); ?></p>
 
@@ -1804,10 +1950,11 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 						</div>
 					</div>
 
+					<hr class="hr-150">
+
 					<!-- Custom IP Blocklist -->
 					<div class="caio-card">
 						<h2><?php esc_html_e( 'Custom IP Blocklist', 'chout-all-in-one' ); ?></h2>
-						<hr class="hr-h2">
 
 						<p><?php esc_html_e( 'Add specific IPs, partial prefixes (e.g., 206.189.), or CIDR ranges (e.g., 145.223.128.0/18, 2a0e:d604:1::/48) you want to block.', 'chout-all-in-one' ); ?></p>
 
@@ -1833,8 +1980,6 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 							</div>
 						</div>
 
-						<hr>
-
 						<div class="caio-table-toolbar">
 							<button type="button" id="caio_bulk_delete_btn" class="button button-secondary action" style="display:none;"><?php esc_html_e( 'Delete Selected', 'chout-all-in-one' ); ?></button>
 							<input type="text" id="caio_search_ip" placeholder="<?php esc_attr_e( 'Search IPs...', 'chout-all-in-one' ); ?>">
@@ -1844,17 +1989,17 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 							<table class="wp-list-table widefat fixed striped" id="caio_ips_table">
 								<thead>
 									<tr>
-										<td id="cb" class="column-cb check-column">
+										<td id="cb" class="column-cb check-column col-1">
 											<input id="cb-select-all" type="checkbox">
 										</td>
-										<th scope="col" class="sortable desc" data-sort="ip" style="width:220px;">
+										<th scope="col" class="sortable desc col-2" data-sort="ip">
 											<a href="#"><span><?php esc_html_e( 'IP Address', 'chout-all-in-one' ); ?></span><span class="sorting-indicator"></span></a>
 										</th>
-										<th scope="col" class="sortable desc" data-sort="date" style="width:180px;">
+										<th scope="col" class="sortable desc col-3" data-sort="date">
 											<a href="#"><span><?php esc_html_e( 'Date Added', 'chout-all-in-one' ); ?></span><span class="sorting-indicator"></span></a>
 										</th>
-										<th scope="col" style="width: 100%; min-width:300px;"><?php esc_html_e( 'Note', 'chout-all-in-one' ); ?></th>
-										<th scope="col" style="width:100px;"><?php esc_html_e( 'Actions', 'chout-all-in-one' ); ?></th>
+										<th scope="col" class="col-4"><?php esc_html_e( 'Note', 'chout-all-in-one' ); ?></th>
+										<th scope="col" class="col-5"><?php esc_html_e( 'Actions', 'chout-all-in-one' ); ?></th>
 									</tr>
 								</thead>
 								<tbody id="the-list">
@@ -1863,13 +2008,13 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 									<?php else : ?>
 										<?php foreach ( $custom_ips as $ip => $data ) : ?>
 											<tr data-ip="<?php echo esc_attr( $ip ); ?>">
-												<th scope="row" class="check-column">
+												<th scope="row" class="check-column col-1">
 													<input type="checkbox" name="ip[]" value="<?php echo esc_attr( $ip ); ?>">
 												</th>
-												<td class="ip-col" title="<?php echo esc_attr( $ip ); ?>"><?php echo esc_html( $ip ); ?></td>
-												<td class="date-col"><?php echo esc_html( isset( $data['date'] ) ? $data['date'] : '' ); ?></td>
-												<td class="note-col"><?php echo esc_html( isset( $data['note'] ) ? $data['note'] : '' ); ?></td>
-												<td>
+												<td class="ip-col col-2" title="<?php echo esc_attr( $ip ); ?>"><?php echo esc_html( $ip ); ?></td>
+												<td class="date-col col-3"><?php echo esc_html( isset( $data['date'] ) ? $data['date'] : '' ); ?></td>
+												<td class="note-col col-4"><?php echo esc_html( isset( $data['note'] ) ? $data['note'] : '' ); ?></td>
+												<td class="col-5">
 													<button type="button" class="button button-secondary caio-delete-btn" data-ip="<?php echo esc_attr( $ip ); ?>"><?php esc_html_e( 'Delete', 'chout-all-in-one' ); ?></button>
 												</td>
 											</tr>
@@ -1890,9 +2035,12 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 								<?php esc_html_e( 'Block History', 'chout-all-in-one' ); ?>
 							</h2>
 						</div>
-						<hr class="hr-h2">
 
-						<p><?php esc_html_e( 'Records blocked access attempts in a dedicated database table. Set max records (0 = unlimited) and per-IP log throttle in seconds (0 = log every hit).', 'chout-all-in-one' ); ?></p>
+						<p>
+							<?php esc_html_e( 'Records blocked access attempts in a dedicated database table.', 'chout-all-in-one' ); ?>
+							<br>
+							<?php esc_html_e( 'Set max records (0 = unlimited) and same-IP interval in seconds (0 = log every hit).', 'chout-all-in-one' ); ?>
+						</p>
 
 						<div class="caio-history-limit-bar">
 							<div class="caio-history-setting-group">
@@ -1911,7 +2059,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 							</div>
 
 							<div class="caio-history-setting-group">
-								<label for="caio_log_throttle_seconds"><?php esc_html_e( 'Log throttle (s):', 'chout-all-in-one' ); ?></label>
+								<label for="caio_log_throttle_seconds"><?php esc_html_e( 'Same-IP interval (s):', 'chout-all-in-one' ); ?></label>
 								<div class="caio-number-stepper">
 									<input type="number" id="caio_log_throttle_seconds" min="0" step="1" data-shift-step="10" value="<?php echo esc_attr( $log_throttle ); ?>" class="small-text">
 									<div class="caio-stepper-btns" aria-hidden="true">
@@ -1993,7 +2141,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 										<th scope="col" class="sortable desc sorted" data-sort="date" style="width:180px;">
 											<a href="#"><span><?php esc_html_e( 'Date & Time', 'chout-all-in-one' ); ?></span><span class="sorting-indicator"></span></a>
 										</th>
-										<th scope="col" class="sortable desc" data-sort="accessed" style="width: 100%; min-width:300px;">
+										<th scope="col" class="sortable desc" data-sort="accessed" style="min-width:285px;">
 											<a href="#"><span><?php esc_html_e( 'Accessed', 'chout-all-in-one' ); ?></span><span class="sorting-indicator"></span></a>
 										</th>
 										<th scope="col" style="width:100px;"><?php esc_html_e( 'Actions', 'chout-all-in-one' ); ?></th>
@@ -2016,12 +2164,12 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 												data-date="<?php echo esc_attr( $entry_date ); ?>"
 												data-url="<?php echo esc_attr( $entry_url ); ?>"
 												data-ua="<?php echo esc_attr( $entry_ua ); ?>">
-												<th scope="row" class="check-column">
+												<th scope="row" class="check-column col-1">
 													<input type="checkbox" name="history_index[]" value="<?php echo esc_attr( $entry_id ); ?>">
 												</th>
-												<td class="history-ip-col" title="<?php echo esc_attr( $entry_ip ); ?>"><?php echo esc_html( $entry_ip ); ?></td>
-												<td class="history-date-col"><?php echo esc_html( $entry_date ); ?></td>
-												<td class="history-url-col">
+												<td class="history-ip-col col-2" title="<?php echo esc_attr( $entry_ip ); ?>"><?php echo esc_html( $entry_ip ); ?></td>
+												<td class="history-date-col col-3"><?php echo esc_html( $entry_date ); ?></td>
+												<td class="history-url-col col-4">
 													<span class="hide-text" hidden>
 														<button type="button" class="caio-ua-toggle" title="<?php esc_attr_e( 'Show User Agent', 'chout-all-in-one' ); ?>" aria-expanded="false">
 															<span class="dashicons dashicons-visibility"></span>
@@ -2036,7 +2184,7 @@ if ( ! class_exists( 'Chout_AIO_Block_IPs' ) ) {
 														</span>
 													</span>
 												</td>
-												<td>
+												<td class="history-delete col-5">
 													<button type="button" class="button button-secondary caio-history-delete-btn" data-index="<?php echo esc_attr( $entry_id ); ?>"><?php esc_html_e( 'Delete', 'chout-all-in-one' ); ?></button>
 												</td>
 											</tr>

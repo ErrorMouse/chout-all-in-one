@@ -11,6 +11,9 @@ if ( ! class_exists( 'Chout_AIO_Admin_Style' ) ) {
 		}
 
 		public static function enqueue_style() {
+			if ( ! is_admin() ) {
+				return;
+			}
 			wp_enqueue_style( 'admin-style', plugin_dir_url( __FILE__ ) . 'admin-style.css', array(), Chout_AIO::VERSION, 'all' );
 		}
 	}

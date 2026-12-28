@@ -58,11 +58,29 @@ function chout_aio_uninstall_site() {
 	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 	$wpdb->query( "DROP TABLE IF EXISTS {$chout_aio_history_table}" );
 
-	// Remove generated PHP hash file
-	$upload_dir = wp_upload_dir();
-	$file_path  = $upload_dir['basedir'] . '/chout-aio-blocked-ips.php';
-	if ( file_exists( $file_path ) ) {
-		wp_delete_file( $file_path );
+	// Remove generated PHP hash files (both legacy uploads root and protected storage directory)
+	$upload_dir  = wp_upload_dir();
+	$legacy_file = trailingslashit( $upload_dir['basedir'] ) . 'chout-aio-blocked-ips.php';
+	if ( file_exists( $legacy_file ) ) {
+		wp_delete_file( $legacy_file );
+	}
+
+	$storage_dir = trailingslashit( $upload_dir['basedir'] ) . 'chout-aio-security';
+	if ( is_dir( $storage_dir ) ) {
+		$storage_entries = scandir( $storage_dir );
+		if ( is_array( $storage_entries ) ) {
+			foreach ( $storage_entries as $storage_entry ) {
+				if ( '.' === $storage_entry || '..' === $storage_entry ) {
+					continue;
+				}
+				$storage_item = trailingslashit( $storage_dir ) . $storage_entry;
+				if ( is_file( $storage_item ) ) {
+					wp_delete_file( $storage_item );
+				}
+			}
+		}
+		// phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir
+		@rmdir( $storage_dir );
 	}
 
 	// Remove optional Early Blocking MU-Plugin drop-in

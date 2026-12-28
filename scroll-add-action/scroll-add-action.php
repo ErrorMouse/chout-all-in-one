@@ -92,15 +92,16 @@ if ( ! class_exists( 'Chout_AIO_Scroll_Add_Action' ) ) {
 						</script>
 					<?php endif; ?>
 
-					<hr class="hr-h2">
-
 					<form method="post" action="">
 						<?php wp_nonce_field( 'chout_aio_scroll_add_action', 'chout_aio_scroll_add_action_nonce' ); ?>
 
 						<div class="caio-card">
-							<div style="display: flex; flex-direction: column; align-items: center; gap: 15px; margin-bottom: 40px;">
-								<div>
-									<label for="scroll_add_action"><strong><?php esc_html_e( 'CSS class', 'chout-all-in-one' ); ?></strong></label>
+							<div style="display: flex; flex-direction: column; align-items: center; gap: 7px; margin-bottom: 60px;">
+								<div style="width: 100%; text-align: center;">
+									<label for="scroll_add_action"><?php esc_html_e( 'CSS class', 'chout-all-in-one' ); ?></label>
+									<p style="margin-top: 7px;">
+										<?php esc_html_e( 'Enter the class name to track, without the leading dot.', 'chout-all-in-one' ); ?>
+									</p>
 								</div>
 								<div style="max-width: 100%;">
 									<input
@@ -110,14 +111,13 @@ if ( ! class_exists( 'Chout_AIO_Scroll_Add_Action' ) ) {
 										class="regular-text"
 										value="<?php echo esc_attr( $class_name ); ?>"
 									>
-									<p class="description" style="margin-top: 5px; font-style: italic; text-align: center;"><?php esc_html_e( 'Enter the class name to track, without the leading dot.', 'chout-all-in-one' ); ?></p>
 								</div>
 							</div>
 
-							<div style="display: flex; flex-direction: column; align-items: center; gap: 15px; margin-bottom: 20px;">
+							<div style="display: flex; flex-direction: column; align-items: center; gap: 7px; margin-bottom: 20px;">
 								<div style="width: 100%; text-align: center;">
 									<label for="scroll_add_action_css"><strong><?php esc_html_e( 'Custom CSS', 'chout-all-in-one' ); ?></strong></label>
-									<p class="description" style="margin-top: 5px; font-style: italic;">
+									<p style="margin-top: 5px;">
 										<?php
 											echo esc_html__( 'When the user scrolls to the target, the "action" class will be automatically added to the element. You can write the CSS formatting for that class here:', 'chout-all-in-one' );
 										?>

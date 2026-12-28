@@ -71,6 +71,10 @@ body {
         padding: 30px 20px;
         border-radius: 20px;
 
+        .caio-card {
+            margin-top: 75px;
+        }
+
         h1 {
             margin-bottom: 5px;
             color: var(--color-main-2);
@@ -80,7 +84,6 @@ body {
         }
 
         h2 {
-            margin-top: 150px;
             margin-bottom: 30px;
             color: var(--color-text-1);
             font-size: 40px;
@@ -89,22 +92,63 @@ body {
             text-transform: uppercase;
         }
 
-        hr.hr-h2 {
+        hr {
             max-width: 70%;
             height: 1px;
-            margin: 0 auto 40px;
             background: linear-gradient(90deg, transparent, var(--color-text-1), transparent);
+            border-top: 0;
             border-bottom: 0;
+            border-color: var(--color-bg-1);
+        }
+
+        hr.hr-75 {
+            margin: 75px auto 75px;
+        }
+
+        hr.hr-150 {
+            margin: 150px auto 150px;
         }
 
         hr {
-            border-top: 0;
-            border-color: var(--color-bg-1);
+            
+        }
+        
+        label {
+            color: var(--color-text-1);
+            font-size: 14px;
+            font-weight: 600;
+        }
+
+        .description {
+            margin: 3px 0;
+            color: var(--color-text-3);
+            font-size: 11px;
+            font-style: italic;
         }
 
         table {
             border: 0;
             box-shadow: none;
+
+            .col-1 {
+                width: 30px;
+            }
+
+            .col-2 {
+                width: 220px;
+            }
+
+            .col-3 {
+                width: 180px;
+            }
+
+            .col-4 {
+                width: 268px;
+            }
+
+            .col-5 {
+                width: 100px;
+            }
 
             thead td,
             thead th {
@@ -126,21 +170,23 @@ body {
                 background-color: var(--color-bg-3);
             }
 
-            tbody td {
-                text-align: left;
-                vertical-align: middle;
+            tbody {
 
-                label {
-                    font-size: 1.1em;
-                    font-weight: 600;
-                    color: var(--color-bg-4);
+                tr {
+                    flex-wrap: nowrap;
+                    align-items: center;
                 }
 
-                .description {
-                    margin: 3px 0;
-                    color: var(--color-text-3);
-                    font-size: .9em;
+                th,
+                td {
+                    flex: unset;
+                    text-align: left;
+                    vertical-align: middle;
                 }
+            }
+
+            input {
+                margin: 0;
             }
         }
         
@@ -157,7 +203,6 @@ body {
         select {
             border-color: var(--color-bg-1);
             border-radius: 4px;
-            vertical-align: middle;
             color-scheme: dark;
             transition: border-color 0.2s, box-shadow 0.2s;
         }
@@ -189,11 +234,27 @@ body {
             margin: 0;
         }
 
+        input[type=checkbox],
+        input[type=checkbox]:checked::before {
+            width: 16px;
+            height: 16px;
+            margin-bottom: 0;
+        }
+
+        input[type=checkbox]:checked::before {
+            margin: -1px -1px;
+        }
+
         input[type=checkbox]:checked {
             background-color: var(--color-main-1);
             border-color: var(--color-main-1);
         }
 
+        input,
+        textarea {
+            font-size: 13px;
+        }
+        
         textarea[readonly] {
             background-color: var(--color-bg-1);
             color: var(--color-text-3);
@@ -236,13 +297,34 @@ body {
 
         .button {
             min-height: 30px;
+            margin-bottom: 0;
             border: thin solid var(--color-bg-1);
             border-radius: 5px;
             line-height: 1.8;
         }
 
         .button-primary {
+            position: relative;
+            z-index: 1;
             min-height: unset;
+            padding: 3px 15px;
+            background: linear-gradient(90deg, var(--color-main-2), var(--color-main-1), var(--color-main-2));
+            background-size: 200% 100%;
+            border: none;
+            border-radius: 6px;
+            box-shadow: 0 0 10px rgba(0, 162, 255, 0.2);
+            color: var(--color-text-1);
+            font-size: 12px;
+            line-height: 2;
+            cursor: pointer;
+            animation: gradientBackgroundAnimation 2s ease infinite;
+            transition: .5s cubic-bezier(0.075, 0.82, 0.165, 1);
+        }
+
+        .button-primary:hover {
+            box-shadow: 0 0 15px rgba(0, 162, 255, 0.3);
+            animation-duration: 1.2s;
+            transform: scale(1.05);
         }
 
         .button-secondary {
@@ -258,29 +340,85 @@ body {
             color: var(--color-main-1);
         }
 
-        #submit,
-        #caio_add_ip_btn {
-            position: relative;
-            z-index: 1;
-            padding: 3px 15px;
-            background: linear-gradient(90deg, var(--color-main-2), var(--color-main-1), var(--color-main-2));
-            background-size: 200% 100%;
-            border: none;
+        .caio-number-stepper {
+            display: inline-flex;
+            align-items: stretch;
+            max-width: 100px;
+            height: 33px;
+            background-color: var(--color-bg-1);
+            border: 1px solid var(--color-bg-1);
             border-radius: 6px;
-            box-shadow: 0 0 10px rgba(0, 162, 255, 0.2);
-            color: var(--color-text-1);
-            font-size: 12px;
-            line-height: 2;
-            cursor: pointer;
-            animation: gradientBackgroundAnimation 2s ease infinite;
-            transition: .5s cubic-bezier(0.075, 0.82, 0.165, 1);
-        }
+            overflow: hidden;
+            transition: border-color 0.2s, box-shadow 0.2s;
 
-        #submit:hover,
-        #caio_add_ip_btn:hover {
-            box-shadow: 0 0 15px rgba(0, 162, 255, 0.3);
-            animation-duration: 1.2s;
-            transform: scale(1.1);
+            &:focus-within {
+                border-color: var(--color-main-1);
+                box-shadow: 0 0 8px rgba(0, 161, 255, 0.25);
+            }
+
+            input[type="number"] {
+                width: 100%;
+                min-height: 0;
+                height: 100%;
+                padding: 0 4px 0 10px;
+                background: transparent;
+                border: none !important;
+                box-shadow: none !important;
+                color: var(--color-text-1);
+                font-size: 13px;
+                text-align: center;
+                -moz-appearance: textfield;
+                appearance: textfield;
+
+                &::-webkit-outer-spin-button,
+                &::-webkit-inner-spin-button {
+                    -webkit-appearance: none;
+                    margin: 0;
+                }
+            }
+
+            .caio-stepper-btns {
+                display: flex;
+                flex-direction: column;
+                flex: 0 0 24px;
+                width: 24px;
+                background-color: rgba(0, 0, 0, 0.22);
+                border-left: 1px solid rgba(255, 255, 255, 0.07);
+            }
+
+            .caio-step-btn {
+                display: flex;
+                flex: 1 1 50%;
+                align-items: center;
+                justify-content: center;
+                padding: 0;
+                margin: 0;
+                background: transparent;
+                border: none;
+                color: var(--color-text-3);
+                cursor: pointer;
+                line-height: 1;
+                transition: background-color 0.15s, color 0.15s;
+
+                &.caio-step-up {
+                    border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+                }
+
+                &:hover {
+                    background-color: rgba(0, 161, 255, 0.16);
+                    color: var(--color-main-1);
+                }
+
+                &:active {
+                    background-color: rgba(0, 161, 255, 0.28);
+                    color: var(--color-text-1);
+                }
+
+                svg {
+                    display: block;
+                    pointer-events: none;
+                }
+            }
         }
 
         /* Donate */
@@ -416,6 +554,7 @@ body {
                 margin: 0 0 10px 0;
                 color: var(--color-text-3);
                 font-size: 13px;
+                font-style: normal;
                 line-height: 1.5;
             }
 
@@ -529,14 +668,14 @@ body {
     }
 
     .filter_gray {
-    filter: grayscale(1);
+        filter: grayscale(1);
     }
 
     .filter_gray.action {
-    filter: grayscale(0);
+        filter: grayscale(0);
     }
 
     .filter_gray.action:not(.filter_gray.action a) {
-    transition: 1s ease-in-out;
+        transition: 1s ease-in-out;
     }
 }

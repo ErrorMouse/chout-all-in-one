@@ -34,7 +34,8 @@ if ( ! class_exists( 'Chout_AIO_Scroll_Progress_Bar' ) ) {
 		public static function render_css() {
 			$settings = self::get_settings();
 			$color    = sanitize_hex_color( $settings['color'] );
-			$height   = absint( $settings['height'] );
+			$color    = $color ? $color : '#007bff';
+			$height   = max( 1, min( 20, absint( $settings['height'] ) ) );
 			$position = 'bottom' === $settings['position'] ? 'bottom: 0;' : 'top: 0;';
 			
 			$css = '
@@ -79,7 +80,8 @@ if ( ! class_exists( 'Chout_AIO_Scroll_Progress_Bar' ) ) {
 						var scrollTop = document.documentElement.scrollTop || document.body.scrollTop;
 						var scrollHeight = document.documentElement.scrollHeight || document.body.scrollHeight;
 						var clientHeight = document.documentElement.clientHeight || document.body.clientHeight;
-						var scrolled = (scrollTop / (scrollHeight - clientHeight)) * 100;
+						var scrollable = scrollHeight - clientHeight;
+						var scrolled = scrollable > 0 ? Math.min(100, Math.max(0, (scrollTop / scrollable) * 100)) : 0;
 						progressBar.style.width = scrolled + "%";
 					}, { passive: true });
 				});
@@ -88,19 +90,25 @@ if ( ! class_exists( 'Chout_AIO_Scroll_Progress_Bar' ) ) {
 		}
 
 		public static function settings_page() {
-			$saved = false;
+			if ( ! current_user_can( 'manage_options' ) ) {
+				wp_die( esc_html__( 'You do not have permission to access this page.', 'chout-all-in-one' ) );
+			}
 
-			if ( isset( $_POST['chout_aio_spb_nonce'] ) && wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['chout_aio_spb_nonce'] ) ), 'chout_aio_spb' ) ) {
-				if ( ! current_user_can( 'manage_options' ) ) {
-					wp_die( esc_html__( 'Unauthorized user', 'chout-all-in-one' ) );
-				}
-				
+			$saved          = false;
+			$request_method = isset( $_SERVER['REQUEST_METHOD'] ) ? sanitize_text_field( wp_unslash( $_SERVER['REQUEST_METHOD'] ) ) : '';
+
+			if ( 'POST' === $request_method && isset( $_POST['chout_aio_spb_nonce'] ) ) {
+				check_admin_referer( 'chout_aio_spb', 'chout_aio_spb_nonce' );
+
+				$raw_color  = isset( $_POST['spb_color'] ) ? sanitize_hex_color( wp_unslash( $_POST['spb_color'] ) ) : '';
+				$raw_height = isset( $_POST['spb_height'] ) ? absint( wp_unslash( $_POST['spb_height'] ) ) : 4;
+
 				$settings = array(
-					'color'    => isset( $_POST['spb_color'] ) ? sanitize_hex_color( wp_unslash( $_POST['spb_color'] ) ) : '#007bff',
-					'height'   => isset( $_POST['spb_height'] ) ? absint( wp_unslash( $_POST['spb_height'] ) ) : 4,
+					'color'    => $raw_color ? $raw_color : '#007bff',
+					'height'   => max( 1, min( 20, $raw_height ) ),
 					'position' => isset( $_POST['spb_position'] ) && 'bottom' === sanitize_text_field( wp_unslash( $_POST['spb_position'] ) ) ? 'bottom' : 'top',
 				);
-				
+
 				update_option( 'chout_aio_scroll_progress_bar', $settings, false );
 				$saved = true;
 			}
@@ -137,14 +145,12 @@ if ( ! class_exists( 'Chout_AIO_Scroll_Progress_Bar' ) ) {
 							}, 3000);
 						</script>
 					<?php endif; ?>
-
-					<hr class="hr-h2">
 					
 					<form method="post" action="">
 						<?php wp_nonce_field( 'chout_aio_spb', 'chout_aio_spb_nonce' ); ?>
 
 						<div class="caio-card">
-							<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 15px; max-width: 100%; margin-bottom: 20px;">
+							<div style="display: flex; align-items: center; gap: 15px; max-width: 100%; margin-bottom: 20px;">
 								<div style="flex: 1 1 120px; max-width: 100%;">
 									<label for="spb_color"><strong><?php esc_html_e( 'Bar Color', 'chout-all-in-one' ); ?></strong></label>
 								</div>
@@ -153,16 +159,24 @@ if ( ! class_exists( 'Chout_AIO_Scroll_Progress_Bar' ) ) {
 								</div>
 							</div>
 
-							<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 15px; max-width: 100%; margin-bottom: 20px;">
+							<div style="display: flex; align-items: center; gap: 15px; max-width: 100%; margin-bottom: 20px;">
 								<div style="flex: 1 1 120px; max-width: 100%;">
 									<label for="spb_height"><strong><?php esc_html_e( 'Bar Height (px)', 'chout-all-in-one' ); ?></strong></label>
 								</div>
-								<div>
+								<div class="caio-number-stepper">
 									<input type="number" name="spb_height" id="spb_height" class="small-text" min="1" max="20" step="1" value="<?php echo esc_attr( $settings['height'] ); ?>">
+									<div class="caio-stepper-btns" aria-hidden="true">
+										<button type="button" class="caio-step-btn caio-step-up" tabindex="-1">
+											<svg viewBox="0 0 10 6" width="9" height="6" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 4.5L5 1.5L8.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+										</button>
+										<button type="button" class="caio-step-btn caio-step-down" tabindex="-1">
+											<svg viewBox="0 0 10 6" width="9" height="6" fill="none" xmlns="http://www.w3.org/2000/svg"><path d="M1.5 1.5L5 4.5L8.5 1.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+										</button>
+									</div>
 								</div>
 							</div>
 
-							<div style="display: flex; flex-wrap: wrap; align-items: center; gap: 15px; max-width: 100%; margin-bottom: 20px;">
+							<div style="display: flex; align-items: center; gap: 15px; max-width: 100%; margin-bottom: 20px;">
 								<div style="flex: 1 1 120px; max-width: 100%;">
 									<label for="spb_position"><strong><?php esc_html_e( 'Position', 'chout-all-in-one' ); ?></strong></label>
 								</div>

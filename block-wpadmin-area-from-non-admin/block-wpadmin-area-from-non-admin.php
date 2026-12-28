@@ -10,7 +10,9 @@ if ( ! class_exists( 'Chout_AIO_Block_WPAdmin_Area' ) ) {
 		}
 
 		public static function block_non_admin_users() {
-			if ( wp_doing_ajax() ) {
+			global $pagenow;
+
+			if ( wp_doing_ajax() || 'admin-post.php' === $pagenow ) {
 				return;
 			}
 

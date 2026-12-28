@@ -482,45 +482,6 @@ jQuery(document).ready(function($) {
         }
     });
 
-    // Custom stepper buttons (supports click, Shift+click, and press-and-hold)
-    let stepperHoldTimeout  = null;
-    let stepperHoldInterval = null;
-
-    function clearStepperHold() {
-        clearTimeout(stepperHoldTimeout);
-        clearInterval(stepperHoldInterval);
-        stepperHoldTimeout  = null;
-        stepperHoldInterval = null;
-    }
-
-    function stepNumberInput($input, direction, shiftKey) {
-        const current   = parseInt($input.val(), 10);
-        const base      = isNaN(current) ? 0 : current;
-        const shiftStep = parseInt($input.data('shift-step'), 10) || 100;
-        const delta     = (shiftKey ? shiftStep : 1) * direction;
-        $input.val(Math.max(0, base + delta));
-    }
-
-    $('.caio-number-stepper').on('mousedown', '.caio-step-btn', function(e) {
-        if (e.button !== 0) return;
-        e.preventDefault();
-        const $input    = $(this).closest('.caio-number-stepper').find('input[type="number"]');
-        const direction = $(this).hasClass('caio-step-up') ? 1 : -1;
-        const useShift  = e.shiftKey;
-
-        stepNumberInput($input, direction, useShift);
-        clearStepperHold();
-
-        stepperHoldTimeout = setTimeout(function() {
-            stepperHoldInterval = setInterval(function() {
-                stepNumberInput($input, direction, useShift);
-            }, 65);
-        }, 350);
-    });
-
-    $(document).on('mouseup blur', clearStepperHold);
-    $('.caio-number-stepper').on('mouseleave', '.caio-step-btn', clearStepperHold);
-
     let historySortField = 'date';
     let historySortAsc   = false; // Default newest first
 
@@ -1012,10 +973,10 @@ jQuery(document).ready(function($) {
                 const history = res.data.history;
                 const count   = history ? history.length : 0;
                 
-                // Determine new hash based on count and the first record's properties
+                // Determine new hash based on count and the first record's unique ID + metadata
                 let newHash = count + '-';
                 if (count > 0 && history[0]) {
-                    newHash += history[0].ip + '-' + history[0].date;
+                    newHash += (history[0].id || 0) + '-' + history[0].ip + '-' + history[0].date;
                 }
 
                 if (newHash !== lastHistoryHash) {
@@ -1056,9 +1017,10 @@ jQuery(document).ready(function($) {
     const initCount = getHistoryDataRows().length;
     if (initCount > 0) {
         const $firstRow = getHistoryDataRows().first();
-        const initIp = $firstRow.attr('data-ip') || '';
+        const initId   = $firstRow.attr('data-index') || '0';
+        const initIp   = $firstRow.attr('data-ip') || '';
         const initDate = $firstRow.attr('data-date') || '';
-        lastHistoryHash = initCount + '-' + initIp + '-' + initDate;
+        lastHistoryHash = initCount + '-' + initId + '-' + initIp + '-' + initDate;
     } else {
         lastHistoryHash = '0-';
     }

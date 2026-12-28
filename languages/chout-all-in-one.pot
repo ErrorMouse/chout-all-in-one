@@ -1,6 +1,6 @@
 msgid ""
 msgstr ""
-"Project-Id-Version: Chout - All in One 1.3.2\n"
+"Project-Id-Version: Chout - All in One 1.3.3\n"
 "Report-Msgid-Bugs-To: https://profiles.wordpress.org/nmtnguyen56/\n"
 "POT-Creation-Date: 2026-06-10 00:00+0700\n"
 "MIME-Version: 1.0\n"
@@ -105,9 +105,6 @@ msgid "Please enter an IP address."
 msgstr ""
 
 msgid "Unauthorized"
-msgstr ""
-
-msgid "Settings saved."
 msgstr ""
 
 msgid "IP cannot be empty."
@@ -437,10 +434,10 @@ msgstr ""
 msgid "Synced %d IP entries from AIO Blocklist."
 msgstr ""
 
-msgid "Early Blocking (MU-Plugin) enabled."
+msgid "Early Blocking enabled."
 msgstr ""
 
-msgid "Early Blocking (MU-Plugin) disabled."
+msgid "Early Blocking disabled."
 msgstr ""
 
 msgid "Whitelist saved (%d entries)."
@@ -558,10 +555,13 @@ msgstr ""
 msgid "Add All IPs"
 msgstr ""
 
-msgid "Records blocked access attempts in a dedicated database table. Set max records (0 = unlimited) and per-IP log throttle in seconds (0 = log every hit)."
+msgid "Records blocked access attempts in a dedicated database table."
 msgstr ""
 
-msgid "Log throttle (s):"
+msgid "Set max records (0 = unlimited) and same-IP interval in seconds (0 = log every hit)."
+msgstr ""
+
+msgid "Same-IP interval (s):"
 msgstr ""
 
 msgid "Block IPs sections"
@@ -571,4 +571,43 @@ msgid "AIO Blocklist"
 msgstr ""
 
 msgid "Custom Lists"
+msgstr ""
+
+msgid "You are not allowed to upload SVG files."
+msgstr ""
+
+msgid "The SVG file could not be sanitized."
+msgstr ""
+
+msgid "SVG uploads require the PHP DOM extension."
+msgstr ""
+
+msgid "The SVG file could not be read."
+msgstr ""
+
+msgid "SVG files must be 1 MB or smaller."
+msgstr ""
+
+msgid "The SVG file is empty or invalid."
+msgstr ""
+
+msgid "SVG files must not contain document types or entities."
+msgstr ""
+
+msgid "The uploaded file is not valid SVG markup."
+msgstr ""
+
+msgid "Toggle all features"
+msgstr ""
+
+msgid "Toggle feature"
+msgstr ""
+
+msgid "Error saving settings."
+msgstr ""
+
+msgid "Donate to support this plugin"
+msgstr ""
+
+msgid "Donate"
 msgstr ""

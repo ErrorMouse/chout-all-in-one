@@ -4,7 +4,7 @@ Tags:               admin, effects, security, seo, style
 Requires at least:  5.2
 Tested up to:       7.2
 Requires PHP:       7.4
-Stable tag:         1.3.2
+Stable tag:         1.3.3
 License:            GPLv2 or later
 License URI:        https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -58,13 +58,27 @@ Open the Chout AIO settings screen. When an enabled feature has its own settings
 
 == Changelog ==
 
+= 1.3.3 =
+
+* Security: Hardened SVG upload sanitization by hooking `wp_handle_sideload_prefilter`, enforcing disk persistence inside `check_svg_filetype()`, and stripping non-SVG XML namespaces.
+* Security: Moved compiled IP blocklist and whitelist storage into a protected `uploads/chout-aio-security/` directory with `.htaccess` rules and a site-secret hashed filename.
+* Security: Added active-plugin and enabled-feature verification inside the Early Blocking MU-Plugin drop-in for Multisite and emergency deactivation safety.
+* Security: Auto-whitelisted the current administrator IP if enabling or syncing the AIO Blocklist would otherwise block their connection.
+* Security: Enhanced Disable XML-RPC to clear all XML-RPC methods (blocking `pingback.ping` and `system.multicall`), disable `pings_open`, and remove the `X-Pingback` header.
+* Fix: Restored the 'Snow Effect' feature by adding its missing entry to `feature_files()`, removed a duplicate entry in `features()`, and sorted all 22 features alphabetically.
+* Fix: Resolved CSV upload failures on Windows servers caused by `wp_unslash()` stripping backslashes from `tmp_name`, and removed `WP_Filesystem` dependency on temp uploads.
+* Fix: Prevented 'Disable Search & Redirect to Home' from hijacking Gutenberg link search, REST API requests, and secondary `WP_Query` calls.
+* Fix: Allowed frontend form submissions to `admin-post.php` when 'Block WP-Admin Area from Non-Administrators' is enabled.
+* Fix: Prevented 'Admin Style' from enqueuing `admin-style.css` on the public frontend, respected `min`/`max` bounds on number steppers, fixed `NaN%` width on short pages in Scroll Progress Bar, and enabled file sizes for all media types.
+* Tweak: Reduced SQL query overhead under heavy bot/DDoS traffic by reading history settings from compiled OPcache metadata and running table pruning probabilistically, and completed 100% Vietnamese translation coverage.
+
 = 1.3.2 =
 
 * Fix: Resolved two IPv6 bugs in Block IPs where valid IPv6 addresses ending in `::` (e.g. `2001:41d0:2:8aa0::`) were mistakenly turned into `/64` prefixes and uncompressed/uppercase IPv6 entries failed to match incoming visitors.
 * Fix: Made compiled blocklist file writes atomic (temp file + rename) with `opcache_invalidate()` to prevent 500 parse errors under concurrent requests and stale OPcache reads.
 * Feature: Added full IPv4 and IPv6 CIDR range blocking support (e.g. `/18`, `/24`, `/48`, `/64`) alongside O(1) exact/prefix matching.
 * Feature: Added self-lockout protection and a Whitelist IPs card (auto-protecting localhost, `SERVER_ADDR`, and blocking accidental self-banning, with 1-click "Add My Current IP").
-* Feature: Added optional Early Blocking (MU-Plugin drop-in) to reject blocked IPs before regular plugins and themes load, and moved default blocking earlier from `init` to `plugins_loaded` (`-9998`).
+* Feature: Added optional Early Blocking to reject blocked IPs before regular plugins and themes load, and moved default blocking earlier from `init` to `plugins_loaded` (`-9998`).
 * Feature: Added "Sync Now" button with last-sync timestamp/counter for AIO Blocklist and a "Bulk Add" textarea for pasting multiple IPs/CIDRs at once.
 * UI: Organized the Block IPs settings screen into a 3-tab horizontal navigation bar (AIO Blocklist, Custom Lists, and Block History).
 * Tweak: Migrated Block History from `wp_options` to a dedicated MySQL table with configurable per-IP write throttling (defaults to 3 seconds) to prevent database lock contention and option bloat.

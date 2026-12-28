@@ -93,25 +93,6 @@
             animation: caioTabFadeIn 0.2s ease-out;
         }
 
-        .caio-card:first-child {
-            margin-top: 24px;
-
-            h2 {
-                margin-top: 20px;
-            }
-        }
-
-        .caio-card + .caio-card {
-            margin-top: 60px;
-
-            h2 {
-                margin-top: 60px;
-            }
-        }
-    }
-
-    .caio-card {
-        margin-top: 60px;
     }
 
     .caio-card {
@@ -120,7 +101,6 @@
 
         .caio-switch {
             display: inline-flex;
-            align-items: center;
             cursor: pointer;
             margin: 15px 0 25px;
             color: var(--color-text-1);
@@ -143,9 +123,8 @@
             }
 
             .caio-switch-secondary {
-                color: var(--color-text-2);
                 font-size: 13px;
-                font-weight: 500;
+                font-weight: 400;
             }
         }
 
@@ -188,7 +167,6 @@
             .caio-sync-meta {
                 margin: 0 0 10px;
                 font-size: 11px;
-                color: var(--color-text-3);
                 text-align: left;
             }
 
@@ -266,9 +244,7 @@
             label {
                 display: block;
                 margin-bottom: 8px;
-                color: var(--color-text-2);
                 font-size: 12px;
-                font-weight: 600;
             }
 
             textarea {
@@ -309,8 +285,6 @@
 
         .description {
             margin-top: -10px;
-            margin-bottom: 15px;
-            font-style: italic;
             text-align: right;
         }
 
@@ -336,87 +310,6 @@
             label {
                 color: var(--color-text-1);
                 font-weight: 600;
-            }
-
-            .caio-number-stepper {
-                display: inline-flex;
-                align-items: stretch;
-                max-width: 100px;
-                height: 33px;
-                background-color: var(--color-bg-1);
-                border: 1px solid var(--color-bg-1);
-                border-radius: 6px;
-                overflow: hidden;
-                transition: border-color 0.2s, box-shadow 0.2s;
-
-                &:focus-within {
-                    border-color: var(--color-main-1);
-                    box-shadow: 0 0 8px rgba(0, 161, 255, 0.25);
-                }
-
-                input[type="number"] {
-                    width: 100%;
-                    min-height: 0;
-                    height: 100%;
-                    padding: 0 4px 0 10px;
-                    background: transparent;
-                    border: none !important;
-                    box-shadow: none !important;
-                    color: var(--color-text-1);
-                    font-size: 13px;
-                    text-align: center;
-                    -moz-appearance: textfield;
-                    appearance: textfield;
-
-                    &::-webkit-outer-spin-button,
-                    &::-webkit-inner-spin-button {
-                        -webkit-appearance: none;
-                        margin: 0;
-                    }
-                }
-
-                .caio-stepper-btns {
-                    display: flex;
-                    flex-direction: column;
-                    flex: 0 0 24px;
-                    width: 24px;
-                    background-color: rgba(0, 0, 0, 0.22);
-                    border-left: 1px solid rgba(255, 255, 255, 0.07);
-                }
-
-                .caio-step-btn {
-                    display: flex;
-                    flex: 1 1 50%;
-                    align-items: center;
-                    justify-content: center;
-                    padding: 0;
-                    margin: 0;
-                    background: transparent;
-                    border: none;
-                    color: var(--color-text-3);
-                    cursor: pointer;
-                    line-height: 1;
-                    transition: background-color 0.15s, color 0.15s;
-
-                    &.caio-step-up {
-                        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
-                    }
-
-                    &:hover {
-                        background-color: rgba(0, 161, 255, 0.16);
-                        color: var(--color-main-1);
-                    }
-
-                    &:active {
-                        background-color: rgba(0, 161, 255, 0.28);
-                        color: var(--color-text-1);
-                    }
-
-                    svg {
-                        display: block;
-                        pointer-events: none;
-                    }
-                }
             }
 
             #caio_save_max_history_btn {
@@ -663,13 +556,14 @@
             th,
             td {
                 padding: 15px;
-                vertical-align: middle;
+                flex: unset;
             }
 
             .hide .history-ip-col {
                 white-space: nowrap;
                 overflow: hidden;
             }
+
 
             .hide .history-url-col {
 
@@ -681,7 +575,7 @@
             } 
             
             .history-url-col {
-
+                
                 .hide-text {
                     display: flex;
                     flex-wrap: wrap;
@@ -761,6 +655,7 @@
             .hide .caio-ua-text {
                 display: none;
             }
+
         } 
     }
 }

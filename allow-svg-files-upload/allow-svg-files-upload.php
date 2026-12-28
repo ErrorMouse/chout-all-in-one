@@ -96,6 +96,7 @@ if ( ! class_exists( 'Chout_AIO_Allow_SVG_Upload' ) ) {
 		public static function init() {
 			add_filter( 'upload_mimes', array( __CLASS__, 'allow_svg_mimes' ) );
 			add_filter( 'wp_handle_upload_prefilter', array( __CLASS__, 'sanitize_svg_upload' ) );
+			add_filter( 'wp_handle_sideload_prefilter', array( __CLASS__, 'sanitize_svg_upload' ) );
 			add_filter( 'wp_check_filetype_and_ext', array( __CLASS__, 'check_svg_filetype' ), 10, 5 );
 		}
 
@@ -166,7 +167,26 @@ if ( ! class_exists( 'Chout_AIO_Allow_SVG_Upload' ) ) {
 				return $wp_check_filetype_and_ext;
 			}
 
-			if ( ! self::can_upload_svg() || is_wp_error( self::sanitize_svg_file( $file ) ) ) {
+			if ( ! self::can_upload_svg() ) {
+				return array(
+					'ext'             => false,
+					'type'            => false,
+					'proper_filename' => false,
+				);
+			}
+
+			$sanitized = self::sanitize_svg_file( $file );
+			if ( is_wp_error( $sanitized ) ) {
+				return array(
+					'ext'             => false,
+					'type'            => false,
+					'proper_filename' => false,
+				);
+			}
+
+			// Always persist the sanitized SVG markup to disk so code paths that bypass
+			// upload/sideload prefilters cannot store unsanitized SVG payloads.
+			if ( ! wp_is_writable( $file ) || false === file_put_contents( $file, $sanitized, LOCK_EX ) ) {
 				return array(
 					'ext'             => false,
 					'type'            => false,
@@ -241,6 +261,12 @@ if ( ! class_exists( 'Chout_AIO_Allow_SVG_Upload' ) ) {
 		 * @return void
 		 */
 		private static function sanitize_svg_node( DOMElement $element, DOMElement $root ) {
+			$ns = $element->namespaceURI;
+			if ( null !== $ns && '' !== $ns && 'http://www.w3.org/2000/svg' !== $ns ) {
+				$element->parentNode->removeChild( $element );
+				return;
+			}
+
 			$element_name = strtolower( $element->localName ? $element->localName : $element->nodeName );
 
 			if ( ! in_array( $element_name, self::$allowed_elements, true ) ) {
@@ -254,6 +280,12 @@ if ( ! class_exists( 'Chout_AIO_Allow_SVG_Upload' ) ) {
 			}
 
 			foreach ( $attributes as $attribute ) {
+				$attr_ns = $attribute->namespaceURI;
+				if ( null !== $attr_ns && '' !== $attr_ns ) {
+					$element->removeAttributeNode( $attribute );
+					continue;
+				}
+
 				$attribute_name  = strtolower( $attribute->nodeName );
 				$attribute_value = trim( $attribute->nodeValue );
 
